@@ -63,23 +63,17 @@ class PanelTest extends TestCase {
         $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-01T16:30:00Z'));
         $this->actingAs(User::where('username', 'admin')->firstOrFail());
         $url = '/panel/ringkasan?tab=istirahat';
-        $week = $this->get($url)->assertOk();
-        preg_match_all('/<time datetime="([0-9-]+)">/', $week->getContent(), $dates);
-        $this->assertSame([
-            '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29',
-            '2026-11-30', '2026-12-01', '2026-12-02',
-        ], $dates[1]);
-        $week->assertSee('from=2026-11-26&amp;to=2026-12-02', false);
-
-        $custom = $this->get($url.'&from=2026-11-28&to=2026-11-30')->assertOk();
-        preg_match_all('/<time datetime="([0-9-]+)">/', $custom->getContent(), $dates);
-        $this->assertSame(['2026-11-28', '2026-11-29', '2026-11-30'], $dates[1]);
-        $custom->assertSee('from=2026-11-28&amp;to=2026-11-30', false);
-
+        $this->get($url)->assertOk()
+            ->assertSee('aria-label="Navigasi dashboard"', false)
+            ->assertSee('class="topbar"', false)
+            ->assertSee('Manajemen Akun')
+            ->assertSee('Pengaturan KPI')
+            ->assertSee('name="from" class="control" type="date" value="2026-11-26"', false)
+            ->assertSee('name="to" class="control" type="date" value="2026-12-02"', false);
         $this->get($url.'&from=2026-11-28&to=2026-11-30&weekdays=1')->assertOk()
-            ->assertDontSee('datetime="2026-11-28"', false)
-            ->assertDontSee('datetime="2026-11-29"', false)
-            ->assertSee('datetime="2026-11-30"', false);
+            ->assertSee('name="from" class="control" type="date" value="2026-11-28"', false)
+            ->assertSee('name="to" class="control" type="date" value="2026-11-30"', false)
+            ->assertSee('Tidak ada sesi pada filter ini');
     }
 
     public function test_break_recap_keeps_every_session_for_the_same_officer_and_date(): void
@@ -109,12 +103,11 @@ class PanelTest extends TestCase {
         }
 
         $this->actingAs($lead)->get('/panel/ringkasan?tab=istirahat&from=2026-11-30&to=2026-12-02')
-            ->assertOk()->assertSee('3 sesi · 1 petugas')
+            ->assertOk()->assertSee('2 rekap harian')->assertSee('Lihat sesi')->assertSee('Lihat Foto')
             ->assertSeeInOrder(['id="bpr-break-2026-12-02"', 'data-break-session="'.$events[0].'"',
-                '12:00:00', '12:10:00', '00:10', 'data-break-session="'.$events[2].'"', '12:20:00',
+                '12:00:00', '12:10:00', '00:10:00', 'data-break-session="'.$events[2].'"', '12:20:00',
                 'id="bpr-break-2026-12-01"', 'data-break-session="'.$older['events'][0]['id'].'"', '11:00:00'], false)
-            ->assertSee('1 tanggal tanpa sesi sesuai filter')
-            ->assertSee('datetime="2026-11-30"', false)->assertDontSee('id="bpr-break-2026-11-30"', false)
+            ->assertDontSee('id="bpr-break-2026-11-30"', false)
             ->assertSee('break_session='.$events[0], false)->assertSee('break_session='.$events[2], false);
 
         $export = $this->get('/operasi/rekap/istirahat?from=2026-11-30&to=2026-12-02')->assertOk();
@@ -122,28 +115,32 @@ class PanelTest extends TestCase {
         try {
             file_put_contents($file, $export->streamedContent());
             $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load($file);
+            $this->assertSame(['Rekap Harian', 'Detail Sesi'], $book->getSheetNames());
             $sheet = $book->getSheet(0);
-            foreach (['A3:A4', 'B3:B4', 'C3:E3', 'F3:F4', 'I3:K3', 'M3:M4', 'N3:N4', 'O3:Q3', 'R3:R4'] as $range) {
-                $this->assertArrayHasKey($range, $sheet->getMergeCells());
-            }
-            $this->assertSame(['Petugas', 'Tim', 'Status', 'Mulai', 'Selesai', 'Durasi'], array_map(
-                fn ($cell) => $sheet->getCell($cell)->getValue(), ['M3', 'N3', 'R3', 'O4', 'P4', 'Q4'],
-            ));
-            $this->assertSame('30/11/2026', $sheet->getCell('C3')->getFormattedValue());
-            $this->assertSame('02/12/2026', $sheet->getCell('O3')->getFormattedValue());
-            $this->assertNull($sheet->getCell('A5')->getValue());
-            $this->assertSame('Belum selesai', $sheet->getCell('L5')->getValue());
-            $this->assertSame($officer->name, $sheet->getCell('M5')->getValue());
-            $this->assertSame($officer->name, $sheet->getCell('M6')->getValue());
-            $this->assertSame('Kredit', $sheet->getCell('N5')->getValue());
-            $this->assertSame('12:00:00', $sheet->getCell('O5')->getFormattedValue());
-            $this->assertSame('12:10:00', $sheet->getCell('P5')->getFormattedValue());
-            $this->assertEqualsWithDelta(600 / 86400, $sheet->getCell('Q5')->getValue(), 1e-10);
-            $this->assertSame('Selesai', $sheet->getCell('R5')->getValue());
-            $this->assertSame('12:20:00', $sheet->getCell('O6')->getFormattedValue());
-            $this->assertNull($sheet->getCell('P6')->getValue());
-            $this->assertNull($sheet->getCell('Q6')->getValue());
-            $this->assertSame('Sedang istirahat', $sheet->getCell('R6')->getValue());
+            $sessions = $book->getSheet(1);
+            $this->assertSame('A12', $sheet->getFreezePane());
+            $this->assertSame('A12', $sessions->getFreezePane());
+            $this->assertSame('B11:H13', $sheet->getTableByName('RekapHarian')->getRange());
+            $this->assertSame('B11:I14', $sessions->getTableByName('DetailSesi')->getRange());
+            $this->assertSame('30/11/2026', $sheet->getCell('C5')->getFormattedValue());
+            $this->assertSame('02/12/2026', $sheet->getCell('E5')->getFormattedValue());
+            $this->assertSame('02/12/2026', $sheet->getCell('B12')->getFormattedValue());
+            $this->assertSame($officer->name, (string) $sheet->getCell('C12')->getValue());
+            $this->assertSame(3, $sheet->getCell('B9')->getValue());
+            $this->assertSame(1, $sheet->getCell('D9')->getValue());
+            $this->assertSame(1, $sheet->getCell('F9')->getValue());
+            $this->assertSame(2, $sheet->getCell('E12')->getValue());
+            $this->assertSame(1, $sheet->getCell('F12')->getValue());
+            $this->assertSame(1, $sheet->getCell('G12')->getValue());
+            $this->assertEqualsWithDelta(600 / 86400, $sheet->getCell('H12')->getValue(), 1e-10);
+            $this->assertSame('12:00:00', $sessions->getCell('F12')->getFormattedValue());
+            $this->assertSame('12:10:00', $sessions->getCell('G12')->getFormattedValue());
+            $this->assertSame('Selesai', (string) $sessions->getCell('I12')->getValue());
+            $this->assertSame(2, $sessions->getCell('E13')->getValue());
+            $this->assertNull($sessions->getCell('G13')->getValue());
+            $this->assertNull($sessions->getCell('H13')->getValue());
+            $this->assertSame('Sedang istirahat', (string) $sessions->getCell('I13')->getValue());
+            $this->assertSame('Belum selesai', (string) $sessions->getCell('I14')->getValue());
             $book->disconnectWorksheets();
         } finally {
             unlink($file);
@@ -168,9 +165,9 @@ class PanelTest extends TestCase {
         $url = '/panel/ringkasan?tab=istirahat&weekdays=0';
 
         $this->actingAs($lead)->get($url.'&break_status=active')
-            ->assertOk()->assertSee('1 petugas')->assertSee('Lihat detail');
+            ->assertOk()->assertSee('1 rekap harian')->assertSee('Lihat Foto');
         $this->get($url.'&break_status=complete')
-            ->assertOk()->assertSee('Belum ada sesi istirahat sesuai filter');
+            ->assertOk()->assertSee('Tidak ada sesi pada filter ini');
         $this->get($url.'&break_session='.$id)->assertOk()->assertSee('Bukti mulai istirahat');
         $this->get('/operasi/istirahat/foto/'.$id)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $export = $this->get('/operasi/rekap/istirahat?weekdays=0&break_status=active')->assertOk();
@@ -178,8 +175,8 @@ class PanelTest extends TestCase {
         try {
             file_put_contents($file, $export->streamedContent());
             $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load($file);
-            $this->assertSame(['Rekap Istirahat', 'Detail Istirahat'], $book->getSheetNames());
-            $this->assertSame('Sedang istirahat', $book->getSheet(1)->getCell('H5')->getValue());
+            $this->assertSame(['Rekap Harian', 'Detail Sesi'], $book->getSheetNames());
+            $this->assertSame('Sedang istirahat', (string) $book->getSheet(1)->getCell('I12')->getValue());
             $book->disconnectWorksheets();
         } finally {
             unlink($file);

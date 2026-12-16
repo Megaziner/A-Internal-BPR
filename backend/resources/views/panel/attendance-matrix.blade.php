@@ -1,105 +1,107 @@
 @php
-    $tableFilters = array_filter(['tab'=>'istirahat'] + $f, fn($value) => $value !== null);
-    $closeUrl = $workspaceUrl.'?'.http_build_query($tableFilters + ['breaks_page'=>$breakRows->currentPage()]);
-    $formatDay = fn ($date) => \Carbon\CarbonImmutable::parse($date, 'Asia/Makassar')->locale('id')->translatedFormat('d M Y');
-    $formatTime = fn ($utc) => \App\Domain\AttendanceMatrix::time($utc) ?? '—';
-    $state = fn ($row) => \App\Domain\AttendanceMatrix::status($row->work_date, $row->ended_at, $today);
-    $duration = function ($row) {
-        $seconds = \App\Domain\AttendanceMatrix::seconds($row->started_at, $row->ended_at);
-        return $seconds === null ? '—' : \App\Domain\AttendanceMatrix::duration($seconds);
-    };
+    $tableFilters = array_filter(['tab' => 'istirahat'] + $f, fn ($value) => $value !== null && $value !== '');
+    $closeUrl = $workspaceUrl.'?'.http_build_query($tableFilters + ['breaks_page' => $breakRows->currentPage()]);
+    $resetUrl = $workspaceUrl.'?tab=istirahat';
+    $exportUrl = url('operasi/rekap/istirahat').'?'.http_build_query(array_diff_key($tableFilters, ['tab' => true]));
+    $date = fn ($day) => \Carbon\CarbonImmutable::parse($day, 'Asia/Makassar')->locale('id');
+    $from = $date($f['from']);
+    $to = $date($f['to']);
+    $periodLabel = $f['from'] === $f['to'] ? $to->translatedFormat('j F Y') :
+        ($from->format('Y-m') === $to->format('Y-m') ? $from->day.'–'.$to->translatedFormat('j F Y') :
+            $from->translatedFormat('j F Y').' – '.$to->translatedFormat('j F Y'));
+    $duration = fn ($seconds) => $seconds === null ? '—' : \App\Domain\AttendanceMatrix::duration($seconds);
 @endphp
-<section class="surface table-card attendance-report" aria-labelledby="bpr-break-heading">
-    <div class="section-head">
-        <div>
-            <h2 id="bpr-break-heading">Rekap Istirahat</h2>
-            <p>{{ $breakRows->total() }} sesi · {{ $breakOfficers }} petugas<br>{{ $formatDay($f['from']) }} @if($f['from'] !== $f['to']) – {{ $formatDay($f['to']) }} @endif WITA</p>
-        </div>
-        <a class="btn secondary" href="{{ url('operasi/rekap/istirahat').'?'.http_build_query(array_diff_key($tableFilters, ['tab'=>true])) }}">
-            <span class="ico glyph-download" aria-hidden="true"></span>Unduh Excel Istirahat
-        </a>
+<link rel="stylesheet" href="{{ asset('css/bpr-rekap-istirahat.css').'?v=0.13.1' }}">
+<script src="{{ asset('js/bpr-rekap-istirahat.js').'?v=0.13.0' }}" defer></script>
+<div class="bpr-break-recap">
+    @include('panel.breaks.icons')
+    <div class="page-head">
+        <h1>Rekap Istirahat</h1>
+        @if($breakTotals['count'])
+            <a class="button primary" href="{{ $exportUrl }}"><svg class="icon" aria-hidden="true"><use href="#break-i-download"/></svg> Unduh Excel</a>
+        @else
+            <button class="button primary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#break-i-download"/></svg> Unduh Excel</button>
+        @endif
     </div>
-    @if($breakRows->count())
-        <table class="bpr-break-table" role="table" aria-labelledby="bpr-break-heading">
-            <thead role="rowgroup">
-                <tr role="row">
-                    <th role="columnheader" scope="col">Petugas / Tim</th>
-                    <th role="columnheader" scope="col">Mulai</th>
-                    <th role="columnheader" scope="col">Selesai</th>
-                    <th role="columnheader" scope="col">Durasi</th>
-                    <th role="columnheader" scope="col">Status</th>
-                </tr>
-            </thead>
-            @foreach($breakRows->getCollection()->groupBy('work_date') as $day => $sessions)
-                <tbody role="rowgroup" class="bpr-break-day" aria-labelledby="bpr-break-{{ $day }}">
-                    <tr role="row" class="bpr-break-date-row">
-                        <th role="rowheader" scope="rowgroup" colspan="5" id="bpr-break-{{ $day }}">
-                            <time datetime="{{ $day }}">{{ $formatDay($day) }}</time>
-                        </th>
-                    </tr>
-                    @foreach($sessions as $record)
-                        @php($status = $state($record))
-                        <tr role="row" class="bpr-break-session" data-break-session="{{ $record->id }}">
-                            <th role="rowheader" scope="row" class="bpr-break-person">
-                                {{ $record->name }}<small class="subcell">{{ $record->team_name }}</small>
-                            </th>
-                            <td role="cell" class="num"><span class="bpr-break-mobile-label">Mulai</span>{{ $formatTime($record->started_at) }}</td>
-                            <td role="cell" class="num"><span class="bpr-break-mobile-label">Selesai</span>{{ $formatTime($record->ended_at) }}</td>
-                            <td role="cell" class="num"><span class="bpr-break-mobile-label">Durasi</span>{{ $duration($record) }}</td>
-                            <td role="cell" class="bpr-break-status">
-                                <div>
-                                    <span @class(['bpr-pill', 'good'=>$status === 'complete', 'warn'=>$status === 'active', 'return'=>$status === 'unfinished'])>{{ $breakStatuses[$status] }}</span>
-                                    <a class="bpr-break-detail-link"
-                                       href="{{ $closeUrl.'&'.http_build_query(['break_session'=>$record->id]) }}"
-                                       aria-label="Lihat detail {{ $record->name }}, {{ $formatDay($day) }}, {{ $formatTime($record->started_at) }}">
-                                        Lihat detail
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            @endforeach
-        </table>
-    @else
-        <p class="section-hint caption">
-            {{ $breakDays ? 'Belum ada sesi istirahat sesuai filter yang dipilih.' : 'Tidak ada hari Senin–Jumat dalam rentang yang dipilih.' }}
-        </p>
-    @endif
-    @if($breakEmptyDays)
-        <details class="bpr-break-empty-days">
-            <summary>{{ count($breakEmptyDays) }} tanggal tanpa sesi sesuai filter</summary>
-            <ul>
-                @foreach($breakEmptyDays as $day)
-                    <li><time datetime="{{ $day }}">{{ $formatDay($day) }}</time></li>
-                @endforeach
-            </ul>
-        </details>
-    @endif
-    @if($breakRows->hasPages())<div class="page-links">{{ $breakRows->links() }}</div>@endif
-</section>
-@if($breakDetail)
-    <dialog class="bpr-review-sheet bpr-break-sheet" aria-labelledby="bpr-break-title" open
-            x-data x-init="if ($el.showModal) { $el.removeAttribute('open'); $el.showModal(); }"
-            x-on:cancel.prevent="window.location.assign($el.dataset.closeUrl)" data-close-url="{{ $closeUrl.'#bpr-break-'.$breakDetail->work_date }}">
-        <div class="bpr-sheet-top"><span class="bpr-muted">Sesi istirahat</span><a href="{{ $closeUrl.'#bpr-break-'.$breakDetail->work_date }}" class="bpr-secondary" autofocus>Tutup</a></div>
-        <h2 id="bpr-break-title">{{ $breakDetail->name }}</h2>
-        <p class="bpr-muted">{{ $breakDetail->team_name }} · {{ $formatDay($breakDetail->work_date) }} WITA</p>
-        <p class="bpr-sheet-status">{{ $breakStatuses[$state($breakDetail)] }} · Durasi {{ $duration($breakDetail) }}</p>
-        <div class="bpr-break-photos">
-            @foreach(['Mulai istirahat'=>[$breakDetail->started_at, $breakDetail->start_photo], 'Selesai istirahat'=>[$breakDetail->ended_at, $breakDetail->end_photo]] as $label => [$time, $photo])
-                <figure class="bpr-break-photo">
-                    <figcaption><strong>{{ $label }}</strong><span>{{ $formatTime($time) }}{{ $time ? ' WITA' : '' }}</span></figcaption>
-                    @if($photo)
-                        @php($photoUrl = url('operasi/istirahat/foto/'.$photo))
-                        <a href="{{ $photoUrl }}" target="_blank" rel="noopener">
-                            <img src="{{ $photoUrl }}" alt="Bukti {{ strtolower($label) }}" decoding="async">
-                        </a>
-                    @else
-                        <p class="bpr-muted">{{ $time ? 'Foto bukti tidak tersedia.' : 'Jam selesai belum tercatat.' }}</p>
-                    @endif
-                </figure>
-            @endforeach
+    @if(session('notice'))<p class="page-note" role="status">{{ session('notice') }}</p>@endif
+    @if($errors->any())<div class="form-error" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+
+    <form method="get" action="{{ $workspaceUrl }}" class="recap-filters" id="break-filters" aria-label="Filter rekap istirahat">
+        <input type="hidden" name="tab" value="istirahat">
+        <div class="recap-field">
+            <span class="field-title" id="break-period-label">Periode</span>
+            <details class="period-menu" id="break-period-menu">
+                <summary class="date-trigger" aria-labelledby="break-period-label break-period-text">
+                    <svg class="icon" aria-hidden="true"><use href="#break-i-calendar"/></svg>
+                    <span id="break-period-text">{{ $periodLabel }}</span><svg class="icon chevron" aria-hidden="true"><use href="#break-i-chevron"/></svg>
+                </summary>
+                <div class="date-panel">
+                    <div class="date-fields">
+                        <label class="recap-field"><span class="field-title">Mulai</span><input name="from" class="control" type="date" value="{{ $f['from'] }}" required></label>
+                        <label class="recap-field"><span class="field-title">Sampai</span><input name="to" class="control" type="date" value="{{ $f['to'] }}" required></label>
+                    </div>
+                    <input type="hidden" name="weekdays" value="0">
+                    <label class="weekday-choice"><input type="checkbox" name="weekdays" value="1" @checked($f['weekdays'])> Senin–Jumat</label>
+                    <div class="date-actions">
+                        <button class="button" type="button" data-break-period-cancel>Batal</button>
+                        <button class="button primary" type="submit">Terapkan</button>
+                    </div>
+                </div>
+            </details>
         </div>
-    </dialog>
-@endif
+        <label class="recap-field">
+            <span class="field-title">Tim</span>
+            <span class="recap-select">
+                <select class="control" name="team_id"><option value="">Semua tim</option>
+                    @foreach($teams as $team)
+                        <option value="{{ $team->id }}" @selected($team->id == $f['team_id'])>{{ $team->name }}</option>
+                    @endforeach
+                </select>
+                <svg class="icon" aria-hidden="true"><use href="#break-i-chevron"/></svg>
+            </span>
+        </label>
+        <label class="recap-field">
+            <span class="field-title">Petugas</span>
+            <span class="recap-select">
+                <select class="control" name="user_id"><option value="">Semua petugas</option>
+                    @foreach($staff as $person)
+                        <option value="{{ $person->id }}" @selected($person->id == $f['user_id'])>{{ $person->name }}</option>
+                    @endforeach
+                </select>
+                <svg class="icon" aria-hidden="true"><use href="#break-i-chevron"/></svg>
+            </span>
+        </label>
+        <label class="recap-field">
+            <span class="field-title">Status sesi</span>
+            <span class="recap-select">
+                <select class="control" name="break_status"><option value="">Semua status</option>
+                    @foreach($breakStatuses as $state => $status)
+                        <option value="{{ $state }}" @selected($state === $f['break_status'])>{{ $status }}</option>
+                    @endforeach
+                </select>
+                <svg class="icon" aria-hidden="true"><use href="#break-i-chevron"/></svg>
+            </span>
+        </label>
+        <a class="button reset" href="{{ $resetUrl }}"><svg class="icon" aria-hidden="true"><use href="#break-i-reset"/></svg> Reset</a>
+    </form>
+
+    <ul class="metrics" aria-label="Ringkasan hasil filter">
+        @foreach([
+            ['list', 'Total sesi', $breakTotals['count']],
+            ['users', 'Petugas tercatat', $breakOfficers],
+            ['pause', 'Sedang istirahat', $breakTotals['running']],
+            ['clock', 'Durasi sesi selesai', $duration($breakTotals['seconds'])],
+        ] as [$icon, $label, $value])
+            <li @class(['recap-metric', 'running' => $icon === 'pause'])>
+                <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#break-i-{{ $icon }}"/></svg></span>
+                <span><span class="metric-label">{{ $label }}</span><strong class="metric-value">{{ $value }}</strong></span>
+            </li>
+        @endforeach
+    </ul>
+
+    @include('panel.breaks.sessions')
+    @include('panel.breaks.photos')
+    @if($corrections->total())
+        @include('panel.breaks.corrections')
+    @endif
+</div>

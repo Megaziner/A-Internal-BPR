@@ -73,8 +73,10 @@
                 </details>
             </div>
         </header>
-        <div @class(['content','desk'=>$tab!=='atk'||!$admin]) id="bpr-content" >
-            @if($tab==='atk'&&$admin)
+        <div @class(['content','desk'=>$tab!=='istirahat' && ($tab!=='atk'||!$admin)]) id="bpr-content" >
+            @if($tab === 'istirahat')
+                @include('panel.attendance-matrix')
+            @elseif($tab==='atk'&&$admin)
                 @include('panel.atk.admin')
             @else
             <header class="page-title">
@@ -108,12 +110,6 @@
                 @if(isset($reports))
                     @include('panel.activity-review')
                 @endif
-@if($tab==='istirahat')
-@include('panel.attendance-matrix')
-<section class="box"><h2>Koreksi istirahat</h2>@forelse($corrections as $c)<article class="border-b py-3"><h3>{{ $staff->firstWhere('id',$c->user_id)?->name }} · {{ $c->work_date }}</h3>
-<p>{{ $c->action==='break_start'?'Mulai istirahat':'Selesai istirahat' }} · {{ $c->previous_at?\Carbon\Carbon::parse($c->previous_at,'UTC')->tz('Asia/Makassar')->format('H:i'):'Tambahan' }} → {{ \Carbon\Carbon::parse($c->proposed_at,'UTC')->tz('Asia/Makassar')->format('H:i') }} WITA · {{ $c->status }}</p><p>{{ $c->reason }} {{ $c->note }}</p>
-@if($lead && $c->status==='Dikirim')<form method="post" class="controls" action="{{ url('operasi/koreksi/'.$c->id) }}">@csrf @include('panel.decision',['returnLabel'=>'Tolak'])</form>@endif</article>@empty<p>Belum ada permohonan.</p>@endforelse{{ $corrections->links() }}</section>
-@endif
             @endif
             </div>
             @endif

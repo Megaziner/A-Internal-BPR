@@ -54,7 +54,7 @@ class Client extends ChangeNotifier {
     http.options.headers['Authorization']='Bearer '+s['token'];
   }
   Future<void> login(String name,String pass) async {
-    final s=Data.from((await http.post('/auth/login',data:{'username':name,'password':pass,'device':defaultTargetPlatform == TargetPlatform.iOS ? 'iPhone petugas' : 'Android petugas'})).data);
+    final s=Data.from((await http.post('/auth/login',data:{'username':name,'password':pass,'device':'Android petugas'})).data);
     await _open(s);await secure.write(key:sessionKey,value:jsonEncode(s));notifyListeners();
   }
   Future<void> logout() async {

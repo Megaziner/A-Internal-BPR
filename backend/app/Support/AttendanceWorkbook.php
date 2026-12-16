@@ -1,167 +1,159 @@
 <?php
+
 namespace App\Support;
 
-use App\Domain\AttendanceMatrix;
 use DateTimeImmutable;
-use PhpOffice\PhpSpreadsheet\Cell\{Coordinate,DataType};
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\{Alignment,Border,Fill};
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use RuntimeException;
+use Throwable;
+use ZipArchive;
 
 final class AttendanceWorkbook
 {
-    public function make(array $report, array $filter): Spreadsheet
+    private const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+    public function make(array $report, array $filter, string $filterLabel): string
     {
-        $book = new Spreadsheet();
-        $book->getProperties()->setTitle('Rekap Istirahat');
-        $book->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
-        $period = $filter['from'].' s.d. '.$filter['to'].' | WITA | '.($filter['weekdays'] ? 'Senin–Jumat' : 'Semua tanggal');
-        if (!empty($filter['break_status'])) {
-            $period .= ' | '.AttendanceMatrix::STATUSES[$filter['break_status']];
+        $file = tempnam(sys_get_temp_dir(), 'bpr-istirahat-');
+        if ($file === false) {
+            throw new RuntimeException('Berkas rekap tidak dapat dibuat.');
         }
-        $this->matrix($book->getActiveSheet(),$report,$period);
-        $this->detail($book->createSheet(),$report,$period);
-        $book->setActiveSheetIndex(0);
-        return $book;
+        $zip = new ZipArchive();
+        try {
+            if (!copy(resource_path('templates/rekap-istirahat.xlsx'), $file) || $zip->open($file) !== true) {
+                throw new RuntimeException('Template rekap tidak tersedia.');
+            }
+
+            $period = [
+                'C5' => $this->date($filter['from']),
+                'E5' => $this->date($filter['to']),
+                'C6' => $filterLabel,
+            ];
+            $recap = array_map(fn ($group) => [
+                $this->date($group['date']), $group['name'], $group['team'], count($group['sessions']),
+                $group['finished'], $group['running'], $group['seconds'] / 86400,
+            ], $report['groups']);
+            $details = array_map(fn ($session) => [
+                $this->date($session['date']), $session['name'], $session['team'], $session['number'],
+                $this->clock($session['start']), $this->clock($session['end']),
+                $session['seconds'] === null ? null : $session['seconds'] / 86400, $session['status'],
+            ], $report['breaks']);
+            $totals = $report['totals'];
+
+            $this->sheet($zip, 1, 'H', $recap, $period + [
+                'B9' => $totals['count'], 'D9' => $totals['finished'], 'F9' => $totals['running'],
+                'H9' => $totals['seconds'] / 86400,
+            ]);
+            $this->sheet($zip, 2, 'I', $details, $period + [
+                'B8' => 'Data rekap istirahat BPR Kotabaru sesuai periode dan filter.',
+            ]);
+
+            if (!$zip->close()) {
+                throw new RuntimeException('Rekap Excel gagal disimpan.');
+            }
+            return $file;
+        } catch (Throwable $error) {
+            unset($zip);
+            unlink($file);
+            throw $error;
+        }
     }
 
-    private function title(Worksheet $ws, string $title, string $period, string $last): void
+    private function sheet(ZipArchive $zip, int $index, string $last, array $records, array $labels): void
     {
-        $ws->mergeCells('A1:'.$last.'1')->setCellValue('A1',strtoupper($title));
-        $ws->mergeCells('A2:'.$last.'2')->setCellValue('A2',$period);
-        $ws->getStyle('A1:'.$last.'1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('112D50');
-        $ws->getStyle('A1')->getFont()->setBold(true)->setSize(15)->getColor()->setRGB('FFFFFF');
-        $ws->getStyle('A2')->getFont()->getColor()->setRGB('3D5977');
-        $ws->getRowDimension(1)->setRowHeight(26);
-        $ws->getRowDimension(2)->setRowHeight(21);
-        $ws->setShowGridlines(false);
+        $sheetPath = 'xl/worksheets/sheet'.$index.'.xml';
+        $tablePath = 'xl/tables/table'.$index.'.xml';
+        $sheet = $this->xml($zip, $sheetPath);
+        $xpath = new DOMXPath($sheet);
+        $xpath->registerNamespace('x', self::NS);
+        foreach ($labels as $address => $value) {
+            $cell = $xpath->query('//x:sheetData/x:row/x:c[@r="'.$address.'"]')->item(0);
+            $this->value($cell, $value);
+        }
+
+        $body = $xpath->query('//x:sheetData')->item(0);
+        $first = $xpath->query('x:row[@r="12"]', $body)->item(0);
+        $next = $xpath->query('x:row[@r="13"]', $body)->item(0);
+        foreach (iterator_to_array($xpath->query('x:row[@r >= 12]', $body)) as $row) {
+            $body->removeChild($row);
+        }
+
+        $width = ord($last) - ord('B') + 1;
+        foreach (array_values($records ?: [array_fill(0, $width, null)]) as $offset => $values) {
+            $row = ($offset === 0 ? $first : $next)->cloneNode(true);
+            $number = $offset + 12;
+            $row->setAttribute('r', (string) $number);
+            foreach ($xpath->query('x:c', $row) as $cell) {
+                $column = $cell->getAttribute('r')[0];
+                $cell->setAttribute('r', $column.$number);
+                $this->value($cell, $values[ord($column) - ord('B')] ?? null);
+            }
+            $body->appendChild($row);
+        }
+
+        $end = 11 + max(1, count($records));
+        $conditionColumn = $index === 1 ? 'G' : 'I';
+        foreach ($sheet->getElementsByTagNameNS(self::NS, 'conditionalFormatting') as $format) {
+            $format->setAttribute('sqref', $conditionColumn.'12:'.$conditionColumn.$end);
+        }
+        foreach ($sheet->getElementsByTagNameNS(self::NS, 'dimension') as $dimension) {
+            $dimension->setAttribute('ref', 'A1:'.$last.$end);
+        }
+        $table = $this->xml($zip, $tablePath);
+        $range = 'B11:'.$last.$end;
+        $table->documentElement->setAttribute('ref', $range);
+        $table->getElementsByTagNameNS(self::NS, 'autoFilter')->item(0)->setAttribute('ref', $range);
+
+        if (!$zip->addFromString($sheetPath, $sheet->saveXML()) || !$zip->addFromString($tablePath, $table->saveXML())) {
+            throw new RuntimeException('Isi rekap Excel gagal ditulis.');
+        }
     }
 
-    private function style(Worksheet $ws, string $last, int $bottom): void
+    private function xml(ZipArchive $zip, string $part): DOMDocument
     {
-        $ws->getStyle('A3:'.$last.$bottom)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('CFDDEA');
-        $ws->getStyle('A3:'.$last.'4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('DAEAF9');
-        $ws->getStyle('A3:'.$last.'4')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
-        $ws->getStyle('A3:'.$last.'4')->getFont()->setBold(true);
-        $ws->getRowDimension(4)->setRowHeight(28);
+        $xml = $zip->getFromName($part);
+        $document = new DOMDocument();
+        if ($xml === false || !$document->loadXML($xml, LIBXML_NONET)) {
+            throw new RuntimeException('Struktur template rekap tidak valid.');
+        }
+        return $document;
     }
 
-    private function matrix(Worksheet $ws, array $r, string $period): void
+    private function value(DOMElement $cell, int|float|string|null $value): void
     {
-        $name = 'Rekap Istirahat';
-        $ws->setTitle($name);
-        $last = Coordinate::stringFromColumnIndex(6 * max(1, count($r['days'])));
-        $this->title($ws, $name, $period, $last);
-        $ws->freezePane('A5');
-
-        if ($r['days'] === []) {
-            $ws->mergeCells('A3:F3')->setCellValue('A3', 'Tidak ada tanggal sesuai filter.');
-            $ws->getColumnDimension('A')->setWidth(26);
+        $cell->replaceChildren();
+        $cell->removeAttribute('t');
+        if ($value === null) {
             return;
         }
-
-        $byDay = [];
-        foreach ($r['breaks'] as $session) {
-            $byDay[$session['date']][] = $session;
-        }
-
-        $this->style($ws, $last, 4);
-        $ws->getRowDimension(3)->setRowHeight(23);
-        $ws->getRowDimension(4)->setRowHeight(21);
-        $ws->getStyle('A3:'.$last.'4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-
-        foreach ($r['days'] as $i => $day) {
-            $columns = [];
-            foreach ([26, 13, 12, 12, 12, 21] as $offset => $width) {
-                $column = Coordinate::stringFromColumnIndex($i * 6 + $offset + 1);
-                $ws->getColumnDimension($column)->setWidth($width);
-                $columns[] = $column;
-            }
-            [$officer, $team, $start, $end, $duration, $status] = $columns;
-            foreach ([$officer => 'Petugas', $team => 'Tim', $status => 'Status'] as $column => $label) {
-                $ws->mergeCells($column.'3:'.$column.'4')->setCellValue($column.'3', $label);
-            }
-            $dateHeader = $start.'3:'.$duration.'3';
-            $ws->mergeCells($dateHeader)->setCellValue($start.'3', Date::PHPToExcel(new DateTimeImmutable($day.'T00:00:00Z')));
-            $ws->getStyle($start.'3')->getNumberFormat()->setFormatCode('dd/mm/yyyy');
-            $ws->getStyle($dateHeader)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('DDF1EB');
-            $ws->fromArray(['Mulai', 'Selesai', 'Durasi'], null, $start.'4');
-
-            $sessions = $byDay[$day] ?? [];
-            $bottom = 4 + count($sessions);
-            if ($sessions !== []) {
-                $ws->getStyle($officer.'5:'.$status.$bottom)->getBorders()->getAllBorders()
-                    ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('CFDDEA');
-            }
-            $ws->getStyle($status.'3:'.$status.$bottom)->getBorders()->getRight()
-                ->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setRGB('A4BED4');
-
-            foreach ($sessions as $j => $row) {
-                $n = $j + 5;
-                $this->string($ws, $officer.$n, $row['name']);
-                $this->string($ws, $team.$n, $row['team']);
-                $this->clock($ws, $start.$n, $row['start'], 'hh:mm:ss');
-                if ($row['end'] !== null) {
-                    $this->clock($ws, $end.$n, $row['end'], 'hh:mm:ss');
-                    $this->fraction($ws, $duration.$n, $row['seconds'], '[h]:mm:ss');
-                }
-                $this->string($ws, $status.$n, $row['status']);
-                $color = match ($row['status']) {
-                    AttendanceMatrix::STATUSES['active'] => 'FFF0C7',
-                    AttendanceMatrix::STATUSES['unfinished'] => 'FBE3E4',
-                    default => 'DDF1EB',
-                };
-                $ws->getStyle($status.$n)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($color);
-            }
+        $document = $cell->ownerDocument;
+        if (is_string($value)) {
+            $cell->setAttribute('t', 'inlineStr');
+            $inline = $document->createElementNS(self::NS, 'x:is');
+            $text = $document->createElementNS(self::NS, 'x:t');
+            $text->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+            $text->appendChild($document->createTextNode($value));
+            $inline->appendChild($text);
+            $cell->appendChild($inline);
+        } else {
+            $cell->appendChild($document->createElementNS(self::NS, 'x:v', (string) $value));
         }
     }
 
-    private function detail(Worksheet $ws, array $r, string $period): void
+    private function date(string $date): float
     {
-        $name = 'Detail Istirahat';
-        $ws->setTitle($name);
-        $keys = ['date','name','team','number','start','end','seconds','status'];
-        $titles = ['Tanggal','Nama petugas','Tim','Sesi ke','Mulai','Selesai','Durasi','Status'];
-        $last = Coordinate::stringFromColumnIndex(count($keys));
-        $rows = $r['breaks'];
-        $this->title($ws,$name,$period,$last);
-        $ws->fromArray($titles,null,'A4');
-        $this->style($ws,$last,max(4,4+count($rows)));
-        foreach ($rows as $i=>$row) {
-            $n = $i+5;
-            foreach ($keys as $j=>$key) {
-                $coord = Coordinate::stringFromColumnIndex($j+1).$n;
-                $value = $row[$key] ?? null;
-                if ($key==='date') {
-                    $ws->setCellValue($coord,Date::PHPToExcel(new DateTimeImmutable($value.'T00:00:00Z')));
-                    $ws->getStyle($coord)->getNumberFormat()->setFormatCode('dd-mmm-yyyy');
-                } elseif (in_array($key,['start','end'],true) && $value !== null) $this->clock($ws,$coord,$value);
-                elseif ($key==='seconds' && $value !== null) $this->fraction($ws,$coord,(int)$value);
-                elseif ($key==='number') $ws->setCellValue($coord,$value);
-                elseif ($value !== null) $this->string($ws,$coord,(string)$value);
-            }
+        return Date::PHPToExcel(new DateTimeImmutable($date.'T00:00:00Z'));
+    }
+
+    private function clock(?string $time): ?float
+    {
+        if ($time === null) {
+            return null;
         }
-        foreach ($keys as $j=>$key) $ws->getColumnDimension(Coordinate::stringFromColumnIndex($j+1))->setWidth($key==='name'?26:16);
-        $ws->setAutoFilter('A4:'.$last.max(4,4+count($rows)));
-        $ws->freezePane('D5');
-    }
-
-    private function string(Worksheet $ws,string $cell,string $text): void
-    {
-        $ws->setCellValueExplicit($cell,$text,DataType::TYPE_STRING);
-    }
-
-    private function fraction(Worksheet $ws,string $cell,int $seconds,string $format = '[h]:mm'): void
-    {
-        $ws->setCellValue($cell,$seconds/86400);
-        $ws->getStyle($cell)->getNumberFormat()->setFormatCode($format);
-    }
-
-    private function clock(Worksheet $ws,string $cell,string $time,string $format = 'hh:mm'): void
-    {
-        [$h,$m,$s] = array_map('intval',explode(':',$time));
-        $ws->setCellValue($cell,($h*3600+$m*60+$s)/86400);
-        $ws->getStyle($cell)->getNumberFormat()->setFormatCode($format);
+        [$hour, $minute, $second] = explode(':', $time);
+        return ($hour * 3600 + $minute * 60 + $second) / 86400;
     }
 }

@@ -5,6 +5,7 @@ use App\Http\Input;
 use App\Models\User;
 use Filament\Pages\Page;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\{Collection,Facades\DB};
 class Workspace extends Page {
     protected string $view='panel.workspace';
@@ -132,19 +133,28 @@ class Workspace extends Page {
                 $data['overviewProofCounts'] = $data['proofByReport']->countBy();
             }
         }
-        if($tab==='istirahat'){
-            $breaks = app(AttendanceReports::class);
-            $selected = $r->validate(['break_session'=>'nullable|ulid'])['break_session'] ?? null;
-            $recap = $breaks->recap($u, $f);
-            $data['breakDays'] = AttendanceMatrix::days($f['from'], $f['to'], $f['weekdays']);
-            $data['breakEmptyDays'] = array_diff($data['breakDays'], $recap['dates']);
-            $data['breakOfficers'] = $recap['officers'];
-            $data['breakRows'] = $recap['rows']->appends(['tab'=>'istirahat'] + $f + $r->only('cor_page'));
-            $data['breakDetail'] = $selected ? $breaks->detail($u, $f, $selected) : null;
+        if ($tab === 'istirahat') {
+            $selected = $r->validate(['break_session' => 'nullable|ulid'])['break_session'] ?? null;
+            $recap = app(AttendanceReports::class)->load($u, $f);
+            $groups = collect($recap['groups']);
+            $page = LengthAwarePaginator::resolveCurrentPage('breaks_page');
+            $data['breakRows'] = new LengthAwarePaginator($groups->forPage($page, 25), $groups->count(), 25, $page, [
+                'path' => $r->url(), 'pageName' => 'breaks_page', 'query' => ['tab' => 'istirahat'] + $f,
+            ]);
+            $data['staff'] = DB::table('assignments as a')->join('users as u', 'u.id', '=', 'a.user_id')
+                ->where('a.assignment_role', 'petugas')
+                ->when($lead, fn ($query) => $query->whereIn('a.team_id', $teams->pluck('id')))
+                ->when($f['team_id'], fn ($query) => $query->where('a.team_id', $f['team_id']))
+                ->where('a.starts_on', '<=', $f['to'])
+                ->where(fn ($query) => $query->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $f['from']))
+                ->orderBy('u.name')->distinct()->get(['u.id', 'u.name']);
+            $data['breakDetail'] = $selected ? ($recap['breaks'][$selected] ?? null) : null;
             abort_if($selected && !$data['breakDetail'], 404);
+            $data['breakTotals'] = $recap['totals'];
+            $data['breakOfficers'] = $recap['officers'];
             $data['breakStatuses'] = AttendanceMatrix::STATUSES;
-            $data['today'] = Access::today();
-            $data['corrections']=$q('corrections')->whereIn('action',Shift::BREAK_ACTIONS)->orderByDesc('created_at')->paginate(25,['*'],'cor_page')->withQueryString();
+            $data['corrections'] = $q('corrections')->whereIn('action', Shift::BREAK_ACTIONS)
+                ->orderByDesc('created_at')->paginate(25, ['*'], 'cor_page')->withQueryString();
         }
         return $data;
     }
