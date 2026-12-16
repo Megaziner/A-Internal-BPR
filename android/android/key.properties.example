@@ -1,0 +1,4 @@
+storeFile=C:/bpr-keys/monitoring-release.jks
+storePassword=
+keyAlias=monitoring
+keyPassword=

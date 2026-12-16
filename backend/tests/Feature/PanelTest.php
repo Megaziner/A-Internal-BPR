@@ -1,0 +1,215 @@
+<?php
+namespace Tests\Feature;
+use App\Domain\{Access,Attendance};
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+class PanelTest extends TestCase {
+    use RefreshDatabase;
+    protected function setUp():void {parent::setUp();$this->seed();$this->withoutVite();}
+    public function test_web_pages_for_each_role():void {
+        foreach(['admin'=>['ringkasan','istirahat','kegiatan','atk','akun','tim','jenis','formulir','pengaturan'],'kepala.kredit'=>['ringkasan','istirahat','kegiatan','atk'],'manajemen'=>['ringkasan','atk']] as $username=>$tabs){
+            $u=User::where('username',$username)->firstOrFail();
+            foreach($tabs as $tab){
+                $this->actingAs($u)->get('/panel/ringkasan?tab='.$tab)->assertOk()->assertSee('Bank Kotabaru');
+            }
+        }
+        $this->actingAs(User::where('username','petugas.kredit')->firstOrFail())->get('/panel/ringkasan')->assertForbidden();
+    }
+    public function test_administrator_can_create_team_that_appears_in_accounts():void {
+        $admin=User::where('username','admin')->firstOrFail();
+        $lead=User::where('username','kepala.kredit')->firstOrFail();
+        $this->actingAs($lead)->get('/panel/ringkasan?tab=akun')->assertNotFound();
+        $this->postJson('/operasi/tim',['name'=>'Layanan Digital'])->assertForbidden();
+        $this->actingAs($admin)->post('/operasi/tim',['name'=>'Layanan Digital'])->assertRedirect('/panel/ringkasan?tab=tim');
+        $this->assertDatabaseHas('teams',['name'=>'Layanan Digital']);
+        $this->get('/panel/ringkasan?tab=akun')->assertOk()->assertSee('Layanan Digital');
+        $this->postJson('/operasi/tim',['name'=>'Layanan Digital'])->assertUnprocessable()->assertJsonValidationErrors('name');
+    }
+
+    public function test_admin_can_reset_password_and_revoke_only_the_selected_users_tokens():void {
+        $admin=User::where('username','admin')->firstOrFail();
+        $officer=User::where('username','petugas.kredit')->firstOrFail();
+        $other=User::where('username','petugas.pkb')->firstOrFail();
+        $officer->createToken('perangkat-uji');
+        $other->createToken('perangkat-lain');
+        $route='/operasi/akun/'.$officer->id.'/password';
+        $password='PasswordUji-2026-ok';
+        $this->actingAs($admin)->postJson($route, ['password'=>$password,'password_confirmation'=>'BedaPassword-Uji'])->assertUnprocessable();
+        $this->post($route, ['password'=>$password,'password_confirmation'=>$password])->assertRedirect('/panel/ringkasan?tab=akun');
+        $this->assertTrue(password_verify($password,$officer->fresh()->password));
+        $this->assertSame(0,$officer->tokens()->count());
+        $this->assertSame(1,$other->tokens()->count());
+    }
+
+    public function test_correction_preserves_original_and_invalidates_changed_time():void {
+        $u=User::where('username','petugas.pkb')->firstOrFail();$lead=User::where('username','kepala.pkb')->firstOrFail();
+        $a=app(Attendance::class);$this->travelTo(now('Asia/Makassar')->setTime(10,0)->utc());
+        config(['monitoring.face.required'=>false]);
+        $date=Access::today();$when=now('UTC')->toIso8601String();
+        $s=$a->record($u,['action'=>'break_start','work_date'=>$date,'attendance_version'=>0,
+            'capture'=>['source'=>'camera','captured_at'=>$when,'fix_at'=>$when,'lat'=>-3.29,'lon'=>116.17,'accuracy'=>14]],
+            (string)Str::uuid(),\Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg'));
+
+        $event=$s['events'][0];$c=$a->correction($u,['event_id'=>$event['id'],'action'=>'break_start','time'=>'08:00','reason'=>'Jam istirahat fiktif','work_date'=>$date],(string)Str::uuid());
+        $a->decide($lead,$c['id'],true,'Uji');$after=$a->view($u->id,$date)['events'][0];
+        $this->assertSame($event['original_at'],$after['original_at']);$this->assertNotSame($after['effective_at'],$after['original_at']);
+        $this->assertDatabaseHas('corrections',['id'=>$c['id'],'status'=>'Disetujui','reviewer_id'=>$lead->id]);
+    }
+    public function test_break_recap_shows_the_last_seven_days_or_selected_dates(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-01T16:30:00Z'));
+        $this->actingAs(User::where('username', 'admin')->firstOrFail());
+        $url = '/panel/ringkasan?tab=istirahat';
+        $week = $this->get($url)->assertOk();
+        preg_match_all('/<time datetime="([0-9-]+)">/', $week->getContent(), $dates);
+        $this->assertSame([
+            '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29',
+            '2026-11-30', '2026-12-01', '2026-12-02',
+        ], $dates[1]);
+        $week->assertSee('from=2026-11-26&amp;to=2026-12-02', false);
+
+        $custom = $this->get($url.'&from=2026-11-28&to=2026-11-30')->assertOk();
+        preg_match_all('/<time datetime="([0-9-]+)">/', $custom->getContent(), $dates);
+        $this->assertSame(['2026-11-28', '2026-11-29', '2026-11-30'], $dates[1]);
+        $custom->assertSee('from=2026-11-28&amp;to=2026-11-30', false);
+
+        $this->get($url.'&from=2026-11-28&to=2026-11-30&weekdays=1')->assertOk()
+            ->assertDontSee('datetime="2026-11-28"', false)
+            ->assertDontSee('datetime="2026-11-29"', false)
+            ->assertSee('datetime="2026-11-30"', false);
+    }
+
+    public function test_break_recap_keeps_every_session_for_the_same_officer_and_date(): void
+    {
+        config(['monitoring.face.required'=>false]);
+        $officer = User::where('username', 'petugas.kredit')->firstOrFail();
+        $lead = User::where('username', 'kepala.kredit')->firstOrFail();
+        $attendance = app(Attendance::class);
+        $start = \Carbon\CarbonImmutable::parse('2026-12-02 12:00:00', 'Asia/Makassar');
+        $this->travelTo($start->subDay()->setTime(11, 0));
+        $time = now('UTC')->toIso8601String();
+        $older = $attendance->record($officer, [
+            'action'=>'break_start', 'work_date'=>Access::today(), 'attendance_version'=>0,
+            'capture'=>['source'=>'camera', 'captured_at'=>$time, 'fix_at'=>$time,
+                'lat'=>-3.29, 'lon'=>116.17, 'accuracy'=>14],
+        ], (string) Str::uuid(), \Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg', 30, 20));
+        $events = [];
+        foreach (['break_start', 'break_end', 'break_start'] as $version => $action) {
+            $this->travelTo($start->addMinutes($version * 10));
+            $time = now('UTC')->toIso8601String();
+            $result = $attendance->record($officer, [
+                'action'=>$action, 'work_date'=>Access::today(), 'attendance_version'=>$version,
+                'capture'=>['source'=>'camera', 'captured_at'=>$time, 'fix_at'=>$time,
+                    'lat'=>-3.29, 'lon'=>116.17, 'accuracy'=>14],
+            ], (string) Str::uuid(), \Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg', 20+$version, 20));
+            $events[$version] = $result['events'][$version]['id'];
+        }
+
+        $this->actingAs($lead)->get('/panel/ringkasan?tab=istirahat&from=2026-11-30&to=2026-12-02')
+            ->assertOk()->assertSee('3 sesi · 1 petugas')
+            ->assertSeeInOrder(['id="bpr-break-2026-12-02"', 'data-break-session="'.$events[0].'"',
+                '12:00:00', '12:10:00', '00:10', 'data-break-session="'.$events[2].'"', '12:20:00',
+                'id="bpr-break-2026-12-01"', 'data-break-session="'.$older['events'][0]['id'].'"', '11:00:00'], false)
+            ->assertSee('1 tanggal tanpa sesi sesuai filter')
+            ->assertSee('datetime="2026-11-30"', false)->assertDontSee('id="bpr-break-2026-11-30"', false)
+            ->assertSee('break_session='.$events[0], false)->assertSee('break_session='.$events[2], false);
+
+        $export = $this->get('/operasi/rekap/istirahat?from=2026-11-30&to=2026-12-02')->assertOk();
+        $file = tempnam(sys_get_temp_dir(), 'bpr-rekap-');
+        try {
+            file_put_contents($file, $export->streamedContent());
+            $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load($file);
+            $sheet = $book->getSheet(0);
+            foreach (['A3:A4', 'B3:B4', 'C3:E3', 'F3:F4', 'I3:K3', 'M3:M4', 'N3:N4', 'O3:Q3', 'R3:R4'] as $range) {
+                $this->assertArrayHasKey($range, $sheet->getMergeCells());
+            }
+            $this->assertSame(['Petugas', 'Tim', 'Status', 'Mulai', 'Selesai', 'Durasi'], array_map(
+                fn ($cell) => $sheet->getCell($cell)->getValue(), ['M3', 'N3', 'R3', 'O4', 'P4', 'Q4'],
+            ));
+            $this->assertSame('30/11/2026', $sheet->getCell('C3')->getFormattedValue());
+            $this->assertSame('02/12/2026', $sheet->getCell('O3')->getFormattedValue());
+            $this->assertNull($sheet->getCell('A5')->getValue());
+            $this->assertSame('Belum selesai', $sheet->getCell('L5')->getValue());
+            $this->assertSame($officer->name, $sheet->getCell('M5')->getValue());
+            $this->assertSame($officer->name, $sheet->getCell('M6')->getValue());
+            $this->assertSame('Kredit', $sheet->getCell('N5')->getValue());
+            $this->assertSame('12:00:00', $sheet->getCell('O5')->getFormattedValue());
+            $this->assertSame('12:10:00', $sheet->getCell('P5')->getFormattedValue());
+            $this->assertEqualsWithDelta(600 / 86400, $sheet->getCell('Q5')->getValue(), 1e-10);
+            $this->assertSame('Selesai', $sheet->getCell('R5')->getValue());
+            $this->assertSame('12:20:00', $sheet->getCell('O6')->getFormattedValue());
+            $this->assertNull($sheet->getCell('P6')->getValue());
+            $this->assertNull($sheet->getCell('Q6')->getValue());
+            $this->assertSame('Sedang istirahat', $sheet->getCell('R6')->getValue());
+            $book->disconnectWorksheets();
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function test_break_recap_filters_and_protects_details_and_evidence(): void
+    {
+        $this->travelTo(now('Asia/Makassar')->setTime(12, 0)->utc());
+        config(['monitoring.face.required'=>false]);
+        $officer = User::where('username', 'petugas.kredit')->firstOrFail();
+        $lead = User::where('username', 'kepala.kredit')->firstOrFail();
+        $otherLead = User::where('username', 'kepala.pkb')->firstOrFail();
+        $date = Access::today();
+        $time = now('UTC')->toIso8601String();
+        $record = app(Attendance::class)->record($officer, [
+            'action'=>'break_start', 'work_date'=>$date, 'attendance_version'=>0,
+            'capture'=>['source'=>'camera', 'captured_at'=>$time, 'fix_at'=>$time,
+                'lat'=>-3.29, 'lon'=>116.17, 'accuracy'=>14],
+        ], (string) Str::uuid(), \Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg'));
+        $id = $record['events'][0]['id'];
+        $url = '/panel/ringkasan?tab=istirahat&weekdays=0';
+
+        $this->actingAs($lead)->get($url.'&break_status=active')
+            ->assertOk()->assertSee('1 petugas')->assertSee('Lihat detail');
+        $this->get($url.'&break_status=complete')
+            ->assertOk()->assertSee('Belum ada sesi istirahat sesuai filter');
+        $this->get($url.'&break_session='.$id)->assertOk()->assertSee('Bukti mulai istirahat');
+        $this->get('/operasi/istirahat/foto/'.$id)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $export = $this->get('/operasi/rekap/istirahat?weekdays=0&break_status=active')->assertOk();
+        $file = tempnam(sys_get_temp_dir(), 'bpr-rekap-');
+        try {
+            file_put_contents($file, $export->streamedContent());
+            $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load($file);
+            $this->assertSame(['Rekap Istirahat', 'Detail Istirahat'], $book->getSheetNames());
+            $this->assertSame('Sedang istirahat', $book->getSheet(1)->getCell('H5')->getValue());
+            $book->disconnectWorksheets();
+        } finally {
+            unlink($file);
+        }
+
+        $this->flushSession();
+        $this->actingAs($otherLead)->get($url.'&break_session='.$id)->assertNotFound();
+        $this->get('/operasi/istirahat/foto/'.$id)->assertNotFound();
+
+        $filters = ['from'=>$date, 'to'=>$date, 'weekdays'=>false, 'break_status'=>'active'];
+        $detail = app(\App\Domain\AttendanceReports::class)->load($lead, $filters);
+        $this->assertSame(['Sedang istirahat'], array_column($detail['breaks'], 'status'));
+        $closed = app(\App\Domain\AttendanceReports::class)->load($lead, array_replace($filters, ['break_status'=>'complete']));
+        $this->assertSame([], $closed['breaks']);
+    }
+
+    public function test_retired_features_are_removed(): void {
+        $this->actingAs(User::where('username','admin')->firstOrFail());
+        $this->get('/panel/ringkasan')->assertOk()->assertDontSee('Definisi Indikator');
+        foreach (['kinerja','indikator'] as $tab) {
+            $this->get('/panel/ringkasan?tab='.$tab)->assertNotFound();
+        }
+        foreach (['target','realisasi/old','indikator','ekspor'] as $uri) {
+            $this->post('/operasi/'.$uri)->assertNotFound();
+        }
+        foreach (['targets','actuals','indicators','definitions','exports','attendance_day_notes'] as $table) {
+            $this->assertFalse(Schema::hasTable($table));
+        }
+        $this->assertFalse(Schema::hasColumn('sessions_work','work_seconds'));
+        $this->get('/operasi/rekap/istirahat')->assertOk();
+        $this->get('/operasi/atk/rekap')->assertOk();
+    }
+}

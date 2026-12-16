@@ -1,0 +1,90 @@
+name: Verifikasi proyek monitoring
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Alamat HTTPS API pilot beserta /api/v1
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: monitoring_bpr_test
+          MARIADB_USER: monitoring_test
+          MARIADB_PASSWORD: test_only
+          MARIADB_ROOT_PASSWORD: root_test_only
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_CONNECTION: mysql
+      DB_DATABASE: monitoring_bpr_test
+      DB_USERNAME: monitoring_test
+      DB_PASSWORD: test_only
+      DB_HOST: 127.0.0.1
+      PILOT_PASSWORD: Uat-only-2026!
+      APP_ENV: testing
+      APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql,pdo_sqlite,mbstring,intl,bcmath,gd,zip,xml,fileinfo
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer prepare-db
+      - run: if test -f package-lock.json; then npm ci; else npm install; fi
+      - run: npm run build
+      - run: php artisan view:cache && php artisan route:list --path=api/v1
+      - run: php tools/check-domain.php && composer test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-locks-web
+          path: |
+            backend/composer.lock
+            backend/package-lock.json
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+      - run: flutter precache --android
+      - run: dart tool/prepare_host.dart && flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings && flutter test
+      - name: Build APK pilot
+        env:
+          PILOT_API_URL: ${{ inputs.api_url }}
+        run: |
+          case "$PILOT_API_URL" in https://*/api/v1) ;; *) echo 'URL API pilot tidak valid'; exit 2;; esac
+          flutter build apk --debug --flavor pilot "--dart-define=API_BASE_URL=$PILOT_API_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-pilot-debug
+          path: |
+            android/build/app/outputs/flutter-apk/app-pilot-debug.apk
+            android/pubspec.lock

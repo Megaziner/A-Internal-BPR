@@ -1,0 +1,13 @@
+[Unit]
+Description=Antrean ekspor monitoring petugas
+After=network.target mariadb.service
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/monitoring/backend
+ExecStart=/usr/bin/php artisan queue:work database --sleep=3 --tries=2 --timeout=90
+Restart=always
+RestartSec=4
+TimeoutStopSec=110
+[Install]
+WantedBy=multi-user.target

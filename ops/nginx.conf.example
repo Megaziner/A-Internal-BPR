@@ -1,0 +1,18 @@
+server {
+    listen 443 ssl;
+    server_name monitoring.example.invalid;
+    root /srv/monitoring/backend/public;
+    index index.php;
+    ssl_certificate /etc/monitoring/tls/fullchain.pem;
+    ssl_certificate_key /etc/monitoring/tls/privkey.pem;
+    client_max_body_size 7m;
+    add_header X-Content-Type-Options nosniff always;
+    location / { try_files $uri $uri/ /index.php?$query_string; }
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+    }
+    location ~ \.php$ { return 404; }
+    location ~ /\.(?!well-known) { deny all; }
+}

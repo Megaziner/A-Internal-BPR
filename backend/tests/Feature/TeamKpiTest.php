@@ -1,0 +1,201 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\{Access, FundingKpi, Reports, TeamKpi};
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class TeamKpiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        $this->withoutVite();
+        $this->travelTo(CarbonImmutable::parse('2026-12-16 09:00:00', 'Asia/Makassar'));
+    }
+
+    public function test_funding_auto_totals_are_scoped_and_only_count_new_money_once(): void
+    {
+        $admin = $this->user('admin');
+        $officer = $this->user('petugas.pdm');
+        $team = (int) DB::table('teams')->where('name', 'PDM')->value('id');
+        $page = '/panel/ringkasan?tab=kpi&month=2026-12&team_id='.$team;
+        $settings = '/panel/ringkasan?tab=pengaturan-kpi&team_id='.$team.'&month=2026-12';
+
+        $this->actingAs($admin, 'web')->get($page)->assertOk()->assertSee('KPI belum aktif');
+        $this->get($settings)->assertOk()->assertSee('Tambahkan paket Funding');
+        $this->post('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2026-12', 'enabled' => '1', 'preset' => 'funding'])
+            ->assertRedirect($settings);
+        $this->get($settings)->assertOk()->assertSee('Indikator dan target')->assertSee('Dana Masuk Funding (KPI)');
+        $period = app(TeamKpi::class)->period($team, '2026-12');
+        $metrics = app(TeamKpi::class)->metrics($period->id)->pluck('id', 'label');
+        foreach (['Tabungan' => 60000000, 'Deposito' => 40000000] as $label => $amount) {
+            $this->post('/operasi/kpi/indikator/'.$metrics[$label].'/target', ['targets' => [$officer->id => $amount]])
+                ->assertRedirect($settings);
+        }
+        $this->postJson('/operasi/kpi/indikator/'.$metrics['Tabungan'].'/target',
+            ['targets' => [$this->user('petugas.pkb')->id => 1000]])->assertUnprocessable();
+
+        $type = DB::table('activity_types')->where(['label' => 'Dana Masuk Funding (KPI)', 'team_id' => $team])->value('id');
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $headers = ['Authorization' => 'Bearer '.$officer->createToken('Uji KPI', ['mobile'])->plainTextToken];
+        $this->getJson('/api/v1/activity-types/'.$type.'/form', $headers)->assertOk()->assertJsonPath('fields.2.key', 'produk');
+        $one = $this->draft($type, ['produk' => 'Tabungan', 'sumber_dana' => FundingKpi::NEW_FUNDS, 'nominal_dana' => 20000000]);
+        $retry = $headers + ['Idempotency-Key' => (string) Str::uuid()];
+        $id = $this->postJson('/api/v1/reports', $one, $retry)->assertOk()->assertJsonPath('status', Reports::RECORDED)->json('id');
+        $this->postJson('/api/v1/reports', $one, $retry)->assertOk()->assertJsonPath('id', $id);
+
+        foreach ([
+            ['Tabungan', FundingKpi::NEW_FUNDS, 30000000, '2026-12-16'],
+            ['Deposito', FundingKpi::TOP_UP, 25000000, '2026-12-16'],
+            ['Deposito', FundingKpi::INTERNAL, 10000000, '2026-12-16'],
+            ['Deposito', FundingKpi::ROLLOVER, null, '2026-12-16'],
+            ['Tabungan', FundingKpi::NEW_FUNDS, 5000000, '2026-11-30'],
+        ] as [$product, $source, $amount, $date]) {
+            $draft = $this->draft($type, ['produk' => $product, 'sumber_dana' => $source, 'nominal_dana' => $amount]);
+            $this->postJson('/api/v1/reports', array_replace($draft, ['work_date' => $date]),
+                $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        }
+
+        $bad = $this->draft($type, ['produk' => 'Tabungan', 'sumber_dana' => FundingKpi::TOP_UP, 'nominal_dana' => 10000000]);
+        $this->postJson('/api/v1/reports', $bad, $headers + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertUnprocessable()->assertJsonValidationErrors('produk');
+        $this->assertDatabaseCount('reports', 6);
+        $this->getJson('/api/v1/home', $headers)->assertOk()
+            ->assertJsonPath('kpi.month', '2026-12')->assertJsonPath('kpi.metrics.0.actual', 50000000)
+            ->assertJsonPath('kpi.metrics.1.actual', 25000000)->assertJsonPath('kpi.metrics.2.label', 'Total DPK')
+            ->assertJsonPath('kpi.metrics.2.target', 100000000)->assertJsonPath('kpi.metrics.2.actual', 75000000)
+            ->assertJsonPath('kpi.metrics.2.gap', -25000000)->assertJsonPath('kpi.metrics.2.percent', 75)
+            ->assertJsonMissingPath('kpi.ranking');
+
+        DB::table('reports')->where('id', $id)->update(['status' => Reports::REVISION_REQUIRED]);
+        $correction = $one + ['version' => 1];
+        $correction['payload']['nominal_dana'] = 15000000;
+        $this->postJson('/api/v1/reports/'.$id.'/revisions', $correction, $headers + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('version', 2);
+        $this->getJson('/api/v1/home', $headers)->assertOk()->assertJsonPath('kpi.metrics.2.actual', 70000000);
+
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->actingAs($this->user('kepala.pdm'), 'web')->get($page)
+            ->assertOk()->assertSee('Rp70.000.000')->assertSee('70,00%')->assertSee('Top 5 petugas');
+        $this->postJson('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2026-12', 'enabled' => '0'])
+            ->assertForbidden();
+        $this->flushSession();
+        $this->actingAs($this->user('kepala.kredit'), 'web')->get($page)->assertNotFound();
+    }
+
+    public function test_custom_indicators_and_monthly_copy_have_separate_targets(): void
+    {
+        $admin = $this->user('admin');
+        $officer = $this->user('petugas.kredit');
+        $team = (int) DB::table('teams')->where('name', 'Kredit')->value('id');
+        $type = DB::table('activity_types')->where('label', 'Kegiatan kredit')->value('id');
+        $this->actingAs($admin, 'web')->post('/operasi/kpi/pengaturan',
+            ['team_id' => $team, 'month' => '2026-12', 'enabled' => '1'])->assertRedirect();
+
+        $service = app(TeamKpi::class);
+        $period = $service->period($team, '2026-12');
+        $url = '/operasi/kpi/periode/'.$period->id.'/indikator';
+        $base = ['activity_type_id' => $type, 'choice' => 'jenis:Survei'];
+        $this->post($url, $base + ['label' => 'Survei selesai', 'unit' => 'kegiatan', 'method' => 'count'])->assertRedirect();
+        $this->post($url, $base + ['label' => 'Debitur disurvei', 'unit' => 'debitur', 'method' => 'sum', 'number_key' => 'debitur'])
+            ->assertRedirect();
+        $this->postJson($url, $base + ['label' => 'Sumber salah', 'unit' => 'debitur', 'method' => 'sum', 'number_key' => 'jenis'])
+            ->assertUnprocessable()->assertJsonValidationErrors('number_key');
+
+        $metrics = $service->metrics($period->id)->pluck('id', 'label');
+        $id = $metrics['Survei selesai'];
+        $this->post('/operasi/kpi/indikator/'.$id.'/target', ['targets' => [$officer->id => 2]])->assertRedirect();
+        foreach (['Survei' => 4, 'Prospek' => 7] as $kind => $debtors) {
+            $draft = $this->draft($type, ['jenis' => $kind, 'debitur' => $debtors, 'nasabah_'.strtolower($kind) => 'Contoh']);
+            app(Reports::class)->submit($officer, $draft, \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'), (string) Str::uuid());
+        }
+        $scores = $service->summary($admin, $team, '2026-12')['totals'];
+        $this->assertEquals(1, $scores[$id]['actual']);
+        $this->assertEquals(50, $scores[$id]['percent']);
+        $this->assertEquals(4, $scores[$metrics['Debitur disurvei']]['actual']);
+        $this->assertNull($scores[$metrics['Debitur disurvei']]['percent']);
+
+        $this->post('/operasi/kpi/indikator/'.$id.'/status', ['enabled' => '0'])->assertRedirect();
+        $this->assertArrayNotHasKey($id, $service->summary($admin, $team, '2026-12')['totals']);
+        $this->post('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2027-01', 'enabled' => '1', 'preset' => 'previous'])
+            ->assertRedirect();
+        $next = $service->period($team, '2027-01');
+        $this->assertEquals(2, $service->metrics($next->id)->count());
+        $this->assertDatabaseCount('kpi_targets', 1);
+        $this->post('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2027-01', 'enabled' => '0'])->assertRedirect();
+        $this->assertFalse($service->summary($admin, $team, '2027-01')['active']);
+        $this->assertTrue($service->summary($admin, $team, '2026-12')['active']);
+    }
+
+    public function test_team_percent_uses_weighted_totals_and_ranking_breaks_ties_by_amount(): void
+    {
+        $admin = $this->user('admin');
+        $officer = $this->user('petugas.pdm');
+        $other = $this->user('petugas.pkb');
+        $team = Access::team($officer, Access::today());
+        DB::table('assignments')->where('user_id', $other->id)->update(['team_id' => $team]);
+        $this->actingAs($admin, 'web')->post('/operasi/kpi/pengaturan', [
+            'team_id' => $team, 'month' => '2026-12', 'enabled' => '1', 'preset' => 'funding',
+        ])->assertRedirect();
+        $service = app(TeamKpi::class);
+        $period = $service->period($team, '2026-12');
+        $rules = $service->metrics($period->id)->get()->keyBy('label');
+        $type = $rules['Tabungan']->activity_type_id;
+        foreach (['Tabungan', 'Deposito'] as $product) {
+            $this->post('/operasi/kpi/indikator/'.$rules[$product]->id.'/target', [
+                'targets' => [$officer->id => 100, $other->id => 150],
+            ])->assertRedirect();
+            foreach ([[$officer, 50], [$other, 120]] as [$person, $amount]) {
+                app(Reports::class)->submit($person, $this->draft($type, [
+                    'produk' => $product, 'sumber_dana' => FundingKpi::NEW_FUNDS, 'nominal_dana' => $amount,
+                ]), null, (string) Str::uuid());
+            }
+        }
+        $summary = $service->summary($admin, $team, '2026-12');
+        $this->assertSame(500, $summary['totals']['dpk']['target']);
+        $this->assertSame(340, $summary['totals']['dpk']['actual']);
+        $this->assertEquals(68, $summary['totals']['dpk']['percent']);
+        $this->assertSame($other->id, $summary['ranking'][0]['id']);
+
+        foreach (['Tabungan', 'Deposito'] as $product) {
+            $this->post('/operasi/kpi/indikator/'.$rules[$product]->id.'/target', [
+                'targets' => [$other->id => 240],
+            ])->assertRedirect();
+        }
+        $ranking = $service->summary($admin, $team, '2026-12')['ranking'];
+        $this->assertEquals(50, $ranking[0]['percent']);
+        $this->assertEquals(50, $ranking[1]['percent']);
+        $this->assertSame($other->id, $ranking[0]['id']);
+        $this->assertSame(100, $service->personal($officer, $team, '2026-12')['metrics'][2]['actual']);
+
+        $this->post('/operasi/kpi/indikator/'.$rules['Deposito']->id.'/status', ['enabled' => '0'])->assertRedirect();
+        $this->assertSame(['Tabungan'], array_column($service->summary($admin, $team, '2026-12')['metrics'], 'label'));
+    }
+
+    private function user(string $name): User
+    {
+        return User::where('username', $name)->firstOrFail();
+    }
+
+    private function draft(string $type, array $payload): array
+    {
+        return [
+            'type_id' => $type,
+            'form_version_id' => DB::table('forms')->where('type_id', $type)->where('state', 'published')->value('id'),
+            'work_date' => Access::today(),
+            'client_draft_id' => (string) Str::uuid(),
+            'payload' => ['mulai' => '08:00', 'selesai' => '08:30'] + $payload,
+        ];
+    }
+}

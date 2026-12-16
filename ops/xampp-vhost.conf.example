@@ -1,0 +1,10 @@
+Listen 127.0.0.1:8088
+<VirtualHost 127.0.0.1:8088>
+    ServerName localhost
+    DocumentRoot "C:/Kerja/monitoring-bpr/backend/public"
+    <Directory "C:/Kerja/monitoring-bpr/backend/public">
+        Options FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>

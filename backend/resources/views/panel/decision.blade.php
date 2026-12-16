@@ -1,0 +1,1 @@
+<label>Catatan (wajib untuk pengembalian)<input name="note" maxlength="1000"></label><button name="decision" value="approve">Setujui</button><button name="decision" value="return">{{ $returnLabel }}</button>

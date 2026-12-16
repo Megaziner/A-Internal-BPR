@@ -1,0 +1,675 @@
+openapi: 3.0.3
+info:
+  title: Monitoring Petugas BPR Kotabaru
+  version: 0.1.0
+  description: Kontrak API Android. Tanggal kerja memakai WITA. Kirim ulang transaksi
+    yang belum pasti dengan kunci UUID serta isi yang sama. Pada FORM_VERSION_STALE
+    ambil kembali form dan sesuaikan draf.
+servers:
+- url: /api/v1
+security:
+- mobile: []
+paths:
+  /auth/login:
+    post:
+      summary: Terbitkan token perangkat
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /auth/logout:
+    post:
+      summary: Cabut token perangkat aktif
+      responses:
+        '204':
+          description: Berhasil
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me:
+    get:
+      summary: Profil dan tim
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /home:
+    get:
+      summary: Ringkasan hari ini
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  attendance:
+                    $ref: '#/components/schemas/Shift'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /attendance:
+    get:
+      summary: Riwayat sesi
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Shift'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      last_page:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                - data
+                - meta
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        schema:
+          type: integer
+  /attendance/today:
+    get:
+      summary: Sesi kerja WITA
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shift'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /attendance/events:
+    post:
+      summary: Rekam tindakan dan kembalikan sesi terkonfirmasi
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shift'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EventRequest'
+  /attendance/corrections:
+    get:
+      summary: Riwayat koreksi
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      last_page:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                - data
+                - meta
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+    post:
+      summary: Ajukan koreksi
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Correction'
+  /activity-types:
+    get:
+      summary: Jenis kegiatan tim
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+                        label:
+                          type: string
+                required:
+                - data
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /activity-types/{id}/form:
+    get:
+      summary: Versi terbit terakhir
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schema'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+  /reports:
+    get:
+      summary: Riwayat laporan
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Report'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      last_page:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                - data
+                - meta
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        schema:
+          type: integer
+    post:
+      summary: Kirim draf baru
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Submit'
+  /reports/{id}:
+    get:
+      summary: Detail dan jejak revisi
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+  /reports/{id}/revisions:
+    post:
+      summary: Kirim versi perbaikan dengan nomor versi saat ini
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Submit'
+  /files/{id}/download:
+    get:
+      summary: Ambil bukti privat yang diizinkan
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: Permintaan ditolak atau gagal diproses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+components:
+  securitySchemes:
+    mobile:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  schemas:
+    Login:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        device:
+          type: string
+      required:
+      - username
+      - password
+      - device
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        team_id:
+          type: integer
+        team:
+          type: string
+    LoginResult:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - token
+      - user
+    EventRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - break_start
+          - break_end
+        work_date:
+          type: string
+          format: date
+        attendance_version:
+          type: integer
+        photo:
+          type: string
+          format: binary
+        capture:
+          type: string
+          description: Objek JSON berisi source kamera, captured_at, fix_at, lat, lon, dan accuracy.
+        face_grant:
+          type: string
+          description: Token verifikasi wajah jika diwajibkan server.
+      required:
+      - photo
+      - capture
+      - action
+      - work_date
+      - attendance_version
+    Shift:
+      type: object
+      properties:
+        work_date:
+          type: string
+          format: date
+        status:
+          type: string
+        version:
+          type: integer
+        available:
+          type: array
+          items:
+            type: string
+            enum:
+            - break_start
+            - break_end
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        break_seconds:
+          type: integer
+        needs_review:
+          type: boolean
+    Correction:
+      type: object
+      properties:
+        work_date:
+          type: string
+          format: date
+        action:
+          type: string
+          enum:
+          - break_start
+          - break_end
+        event_id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        time:
+          type: string
+        reason:
+          type: string
+      required:
+      - work_date
+      - action
+      - time
+      - reason
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        type_id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        client_draft_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        status:
+          type: string
+        work_date:
+          type: string
+          format: date
+    ReportDetail:
+      allOf:
+      - $ref: '#/components/schemas/Report'
+      - type: object
+        properties:
+          revisions:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
+    Submit:
+      type: object
+      properties:
+        client_draft_id:
+          type: string
+          format: uuid
+        work_date:
+          type: string
+          format: date
+        type_id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        form_version_id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        payload:
+          type: string
+          description: JSON object diserialisasi untuk multipart.
+        version:
+          type: integer
+        evidence:
+          type: string
+          format: binary
+          description: Syarat mengikuti formulir. Foto JPEG/PNG atau PDF, maksimal
+            5 MB.
+      required:
+      - client_draft_id
+      - work_date
+      - type_id
+      - form_version_id
+      - payload
+    Schema:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        type_id:
+          type: string
+          pattern: ^[0-9A-HJKMNP-TV-Z]{26}$
+        version:
+          type: integer
+        label:
+          type: string
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        max_bytes:
+          type: integer
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: object
+          additionalProperties: true

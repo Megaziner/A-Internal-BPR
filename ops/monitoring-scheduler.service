@@ -1,0 +1,7 @@
+[Unit]
+Description=Jadwal pemeliharaan monitoring
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/srv/monitoring/backend
+ExecStart=/usr/bin/php artisan schedule:run

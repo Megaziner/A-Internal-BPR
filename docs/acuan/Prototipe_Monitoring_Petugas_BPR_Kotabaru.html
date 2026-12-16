@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Monitoring Petugas · BPR Kotabaru</title>
+<style>
+:root{--ink:#142739;--muted:#4e6370;--navy:#102334;--teal:#07665a;--mint:#dbf4ec;--lime:#adf0ca;--line:#dce7e9;--bg:#eff5f5;--paper:#fff;--gold:#7b510f;--goldbg:#fff2d9;--red:#a13238;--redbg:#fdecef;--radius:17px;--shadow:0 5px 18px #18334008}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Geist","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.5}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #31a88f;outline-offset:2px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,3.6vw,44px);line-height:1.06;letter-spacing:-.047em}h2{font-size:21px;letter-spacing:-.025em}h3{font-size:16px}p,li{line-height:1.48}small,.small{font-size:13px;color:var(--muted);line-height:1.45}.subtle{color:var(--muted)}.mono{font-variant-numeric:tabular-nums}
+.lab{height:66px;padding:0 25px;display:flex;align-items:center;justify-content:space-between;gap:15px;background:#fcffff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}.lab-brand{display:flex;gap:10px;align-items:center;font-size:13px;font-weight:760}.lab-brand span:last-child{color:var(--muted);font-weight:520}.lab-tools,.mode-tabs{display:flex;align-items:center;gap:5px}.mode-tabs{padding:4px;background:#edf4f3;border-radius:11px}.mode-tabs button{background:transparent;border:0;border-radius:8px;font-size:13px;font-weight:700;padding:8px 13px;white-space:nowrap;color:var(--muted)}.mode-tabs button[aria-pressed=true]{color:var(--ink);background:#fff;box-shadow:0 1px 4px #12352b20}.lab .quiet{margin-left:8px;white-space:nowrap}
+.mark{width:33px;height:33px;display:inline-flex;align-items:flex-end;justify-content:center;gap:3px;padding:8px;border-radius:9px;background:#107062;flex:none}.mark i{width:4px;border-radius:2px;background:#d9fae7;height:6px}.mark i:nth-child(2){height:11px}.mark i:nth-child(3){height:16px}.brand{display:flex;gap:11px;align-items:center}.brand strong{display:block;font-size:14px}.brand small{display:block;color:#b1c7c9;font-size:12px;margin-top:4px}
+.web{min-height:calc(100vh - 66px);display:grid;grid-template-columns:228px minmax(0,1fr)}.side{background:var(--navy);min-height:100%;color:#e6f2f2;padding:25px 15px 22px;display:flex;flex-direction:column;gap:32px}.side .brand{margin:0 5px}.sidelabel{font-size:11px;color:#acbec9;text-transform:uppercase;letter-spacing:.14em;font-weight:720;margin:0 10px 9px}.side-nav{display:grid;gap:5px}.side-nav button{display:flex;align-items:center;gap:11px;text-align:left;background:transparent;border:1px solid transparent;color:#c5d5dc;padding:11px 10px;border-radius:10px;font-weight:620;width:100%}.side-nav button.active{background:#1f4350;border-color:#356067;color:#f1fffa}.side-nav .sym{color:#b0d6d0}.side-user{margin-top:auto;display:flex;gap:10px;align-items:center;padding:13px 4px 0;border-top:1px solid #38505e}.side-user small{color:#b2c4ca}.face{width:37px;height:37px;border-radius:11px;display:inline-grid;place-items:center;font-weight:800;font-size:13px;background:#dbe8ec;color:#193848;flex:none}.face.light{background:#d9f5e8;color:#0a554a}
+.sym{display:inline-grid;place-items:center;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;line-height:1;min-width:22px;font-size:18px;flex:none}.content{max-width:1520px;width:100%;margin:0 auto;padding:30px clamp(18px,3.1vw,52px) 42px}.topline,.bar,.card-head,.line-item,.review-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}.topline{margin-bottom:21px}.period{font-size:13px;color:var(--muted)}.weatherless{display:flex;align-items:center;gap:8px;color:var(--teal);font-size:13px;font-weight:700;white-space:nowrap}.dot{display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;flex:none}.page-title{margin:5px 0 21px}.page-title p{margin-top:8px;color:var(--muted)}
+.hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:15px;color:#f5ffff;background:linear-gradient(111deg,#102d37,#104e4a);border-radius:21px;padding:27px 30px 28px;overflow:hidden;min-height:162px;margin-bottom:17px}.hero:after,.hero:before{position:absolute;content:"";z-index:-1;right:-60px;top:-110px;width:370px;height:370px;border:1px solid #80c6ad48;border-radius:50%}.hero:after{right:-106px;top:-142px;width:470px;height:470px;box-shadow:0 0 0 27px #79d8b41b,0 0 0 53px #79d8b410}.hero .eyebrow,.clockcard .eyebrow{color:#aee2d7}.hero p{color:#cfe6e3;margin-top:9px}.eyebrow{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px;color:var(--teal)}.hero .btn{color:#16372a;background:#c5f5d9;border-color:#c5f5d9}
+.filterbar{display:flex;gap:8px;align-items:center;margin:15px 0;flex-wrap:wrap}.filterbar span.small{margin-right:4px}.tag-button{background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:13px;font-weight:700;color:#325358}.tag-button[aria-pressed=true]{background:#d9f3e9;border-color:#8dcabb;color:#075749}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 16px}.metric,.panel,.paper,.clockcard{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.metric{padding:14px 16px}.metric .small{font-weight:680}.metric .card-head .sym{color:var(--teal);background:#e5f4ef;min-width:31px;height:31px;border-radius:8px;font-size:16px}.number{font-weight:790;font-size:32px;letter-spacing:-.06em;margin:6px 0 1px}.number span{font-size:17px;color:#536c72;font-weight:650;margin-left:4px;letter-spacing:-.02em}
+.two{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;margin-bottom:15px}.panel{padding:17px 18px;min-width:0}.panel .card-head{margin-bottom:14px}.panel .card-head>div>p{margin-top:4px}.mini-cards{display:grid;gap:10px}.progress-line{display:flex;align-items:center;gap:13px}.progress-line>div:first-child{min-width:100px}.progress-line strong,.progress-line small{display:block}.track{height:8px;background:#e6efef;flex:1;border-radius:6px;overflow:hidden;min-width:32px}.track i{display:block;height:100%;background:#239983;border-radius:6px}.progress-line b{font-size:13px;min-width:60px;text-align:right}
+.line-item{padding:10px 0;border-bottom:1px solid #edf2f3}.line-item:first-child{padding-top:1px}.line-item:last-child{border-bottom:0;padding-bottom:1px}.line-main{display:flex;align-items:center;gap:9px;min-width:0}.line-main strong,.line-main small{display:block}.line-main strong{font-size:14px}.line-main small{font-size:12px;margin-top:3px}.iconbox{width:35px;height:35px;border-radius:10px;background:#e6f2ef;color:var(--teal);display:inline-grid;place-items:center;flex:none}
+.pill{display:inline-flex;gap:5px;align-items:center;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:720;line-height:1.3;white-space:nowrap;background:#e9eff2;color:#3e5665}.pill.good{background:var(--mint);color:#07584c}.pill.warn{background:var(--goldbg);color:var(--gold)}.pill.bad{background:var(--redbg);color:var(--red)}.pill.night{color:#e8fcf8;background:#ffffff20}
+.btn,.quiet,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center;font-weight:720;border-radius:9px;padding:9px 13px;font-size:14px;line-height:1.25}.btn{background:#fff;border:1px solid #cddfdf;color:var(--ink)}.btn.primary{background:var(--teal);border-color:var(--teal);color:white}.btn.primary:hover{background:#09584f}.btn.flat{border:0;padding:6px 0;background:transparent;color:var(--teal)}.btn.neutral:hover,.quiet:hover,.icon-btn:hover{background:#e8f2f0}.quiet,.icon-btn{border:0;background:transparent;color:var(--teal);padding:7px 9px;font-size:13px}.icon-btn{color:var(--ink);font-size:20px;padding:2px 9px}.btn.fit{width:100%;min-height:43px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid #e7eff0;font-size:14px}th{color:#405963;font-size:12px;text-transform:uppercase;letter-spacing:.055em;background:#f4f8f8}td strong{font-size:14px}tr:last-child td{border-bottom:0}.status-select{width:auto;max-width:170px}
+.studio{max-width:1020px;margin:auto;padding:28px 24px 32px;display:grid;grid-template-columns:1fr minmax(355px,410px);align-items:start;gap:clamp(22px,7vw,100px)}.studio-note{padding:30px 0;color:var(--ink)}.studio-note h1{max-width:480px}.studio-note>p{margin:11px 0 24px;color:var(--muted)}.studio-note .panel{padding:16px 18px;margin-bottom:13px}.studio-note .panel h3{margin-bottom:8px}.studio-note .role-button{margin-right:5px;margin-bottom:4px}.studio-note .hint{margin-top:10px}.phone{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;position:relative;min-width:0;height:780px;border:9px solid #162b39;background:#f4f8f8;border-radius:33px;overflow:hidden;box-shadow:0 19px 54px #172f3e30}.phone-status{display:flex;justify-content:space-between;align-items:center;padding:7px 16px 3px;height:32px;background:white;color:#1a333c;font-size:11px;font-weight:800;letter-spacing:.02em}.phone-status b{color:#284b51;letter-spacing:2px}.phone-head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;padding:9px 14px 12px;border-bottom:1px solid var(--line)}.phone-head .brand small{color:var(--muted);margin-top:1px}.phone-head .mark{width:31px;height:31px}.phone-head .role{background:#e3f1ed;color:var(--teal);font-size:12px;font-weight:790;padding:5px 8px;border-radius:7px}.phone-scroll{overflow:auto;padding:14px;scrollbar-width:thin}.phone h1{font-size:29px;letter-spacing:-.045em}.phone h2{font-size:18px}.phone .small,.phone small{font-size:12px}.phone-headline{margin-bottom:12px}.phone-headline p{margin-top:4px}.phone-headline .eyebrow{font-size:10px;margin-bottom:4px}.phone-nav{background:#fff;padding:5px 5px 7px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}.phone-nav button{border:0;background:transparent;color:#4b616d;display:grid;gap:3px;justify-items:center;font-size:11px;font-weight:700;border-radius:8px;padding:6px 1px}.phone-nav button.active{color:var(--teal);background:#e3f4ee}.phone-nav .sym{font-size:16px}
+.clockcard{background:linear-gradient(122deg,#102f39,#125650);color:#fff;padding:14px 13px;margin-bottom:12px;border:0}.clockcard .small{color:#bcdddd}.clockcard .eyebrow{font-size:10px;margin-bottom:4px}.clock-title{font-size:25px;line-height:1.12;font-weight:780;letter-spacing:-.042em}.punches{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:13px 0 12px}.punches div{border-radius:8px;background:#ffffff11;color:#d2e7e6;display:grid;gap:4px;padding:6px 4px;text-align:center;font-size:10px;min-height:42px;align-content:center}.punches strong{font-size:13px;color:#efffff;font-variant-numeric:tabular-nums}.punches .done{background:#e0ffe520}.clockcard .btn.primary{background:#c5f5d9;color:#123c30;border-color:#c5f5d9;min-height:36px}.clockcard .btn.neutral{background:transparent;border-color:#a5d2c9;color:#fff}.clock-actions{display:flex;gap:5px}.clock-actions .btn{flex:1}
+.paper{padding:12px 12px;margin-bottom:10px}.paper .card-head{margin-bottom:9px}.paper .line-item{padding:7px 0}.new-action{background:#0a695b;color:#fff;border:0;border-radius:10px;font-weight:760;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:11px;min-height:42px}.new-action:hover{background:#09584f}.new-action .sym{font-size:19px}.mobile-progress{display:flex;justify-content:space-between;align-items:center;margin:0 0 7px;font-size:13px}.phone .track{height:7px}.indicator{padding:10px 0;border-top:1px solid #e8eff0}.indicator:first-child{padding-top:0;border-top:0}.indicator:last-child{padding-bottom:0}.phone .line-main strong{font-size:13px}.phone .line-main small{font-size:11px}
+.form {display:grid;gap:10px}.form label,.form legend{font-size:13px;font-weight:720}.form label{display:grid;gap:5px}.form label small{font-weight:450}.field,.form input,.form select,.form textarea{background:#fff;border:1px solid #cddddd;border-radius:8px;min-height:39px;padding:8px 9px;width:100%;color:#1b3944;font-size:14px;min-width:0}.file-pick{position:relative;display:flex;align-items:center;gap:7px;border:1px dashed #a6c7c4;border-radius:8px;padding:9px;color:var(--teal);background:#f4faf8;cursor:pointer;overflow-wrap:anywhere}.file-pick:focus-within{outline:3px solid #31a88f}.form .file-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0}.form textarea{min-height:56px;resize:vertical}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form-actions{display:flex;gap:6px}.form-actions .btn{flex:1;min-width:0}.form-error{color:var(--red);font-size:12px;font-weight:650}.notice{border-radius:8px;background:#fff3da;color:#654309;padding:9px 10px;font-size:13px;margin-bottom:10px;line-height:1.4}.empty{padding:14px 0;color:#4f6670;font-size:14px}.notice[hidden]{display:none}
+dialog{border:0;border-radius:17px;padding:0;width:min(100% - 27px,590px);color:var(--ink);max-height:calc(100% - 38px);box-shadow:0 24px 65px #0e213266}dialog::backdrop{background:#0d213878;backdrop-filter:blur(3px)}.dialog-pad{padding:19px 22px}.dialog-head{display:flex;align-items:start;justify-content:space-between;gap:9px;margin-bottom:14px}.dialog-head p{margin-top:4px}.details{display:grid;grid-template-columns:1fr 1fr;gap:6px 15px;background:#eef5f4;padding:13px;border-radius:10px;margin-bottom:13px}.details dt{font-size:12px;color:#36585d}.details dd{margin:2px 0;font-size:14px;font-weight:650;overflow-wrap:anywhere}.review-foot{justify-content:flex-end;flex-wrap:wrap;margin-top:12px}.evidence{color:var(--teal);font-size:13px;overflow-wrap:anywhere}.evidence-preview{display:block;max-width:100%;max-height:230px;border-radius:9px;margin:8px 0;object-fit:contain}.toast{position:fixed;bottom:18px;right:18px;z-index:5;padding:12px 15px;border-radius:10px;background:#173b44;color:#fff;font-size:14px;box-shadow:0 8px 20px #0a1b3444;max-width:min(420px,calc(100vw - 36px))}.toast:empty{display:none}.prefgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.prefgrid ul{padding-left:18px;margin:8px 0 0}.sel-note{max-width:55ch}
+@media(max-width:1050px){.web{grid-template-columns:184px minmax(0,1fr)}.side{padding-left:10px;padding-right:10px}.content{padding:24px 20px}.stats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.prefgrid{grid-template-columns:1fr}}
+@media(max-width:724px){.lab{height:auto;min-height:58px;padding:8px 12px}.lab-brand span:last-child{display:none}.lab .quiet{margin-left:0}.mode-tabs button{padding:7px 8px}.web{display:block}.side{min-height:0;padding:8px 12px;gap:0}.side .brand,.sidelabel,.side-user{display:none}.side-nav{display:flex;overflow:auto;gap:3px;scrollbar-width:thin}.side-nav button{padding:7px 8px;width:auto;flex:none;font-size:12px}.side-nav .sym{min-width:15px;font-size:14px}.content{padding:18px 13px}.hero{grid-template-columns:1fr;padding:17px 16px}.hero .btn{justify-self:start}.topline{margin-bottom:12px}.stats{gap:8px}.metric{padding:10px 10px}.metric .small{font-size:12px}.panel{padding:13px 12px}.studio{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:13px 11px;max-width:451px}.studio-note{padding:0}.studio-note>h1,.studio-note>p,.studio-note>.eyebrow,.studio-note .hint,.studio-note .optional-note{display:none}.studio-note .panel{margin:0;padding:9px 10px}.studio-note .panel h3{font-size:12px;margin-bottom:5px}.phone{width:100%;border:5px solid #162b39;border-radius:20px;height:740px}}
+@media(max-width:420px){.lab-brand{display:none}.lab{justify-content:center}.lab-tools{justify-content:space-between;width:100%}.topline .period{font-size:12px}.hero h1{font-size:29px}th,td{padding:8px}.phone-scroll{padding:12px}.phone h1{font-size:27px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="lab">
+  <div class="lab-brand"><span>Prototipe BPR Kotabaru</span><span>Data simulasi</span></div>
+  <div class="lab-tools">
+    <nav class="mode-tabs" aria-label="Mode prototipe">
+      <button type="button" data-mode="web" aria-pressed="true">Dashboard web</button>
+      <button type="button" data-mode="android" aria-pressed="false">Aplikasi Android</button>
+    </nav>
+    <button type="button" class="quiet" id="reset-demo">Reset demo</button>
+  </div>
+</header>
+<div id="app"></div>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const app = document.querySelector('#app');
+const dialog = document.querySelector('#dialog');
+const toast = document.querySelector('#toast');
+const dateLine = 'Rabu, 9 Desember 2026';
+const teams = ['PKB', 'Kredit', 'PDM'];
+const people = [
+  {id:'rina', name:'Rina Mahesa', team:'PKB', initials:'RM'},
+  {id:'bayu', name:'Bayu Santosa', team:'PKB', initials:'BS'},
+  {id:'dimas', name:'Dimas Pratama', team:'Kredit', initials:'DP'},
+  {id:'alina', name:'Alina Putri', team:'Kredit', initials:'AP'},
+  {id:'maya', name:'Maya Lestari', team:'PDM', initials:'ML'},
+];
+const actors = {PKB:'rina', Kredit:'dimas', PDM:'maya'};
+const actions = [
+  {key:'in', short:'Masuk', button:'Absen masuk', time:'08:00'},
+  {key:'breakStart', short:'Mulai istirahat', button:'Mulai istirahat', time:'12:00'},
+  {key:'breakEnd', short:'Selesai istirahat', button:'Selesai istirahat', time:'13:00'},
+  {key:'out', short:'Pulang', button:'Absen pulang', time:'16:30'},
+];
+const icons = {overview:'▦', attendance:'◷', reports:'▤', targets:'◎', settings:'⚙', history:'↶', add:'+', check:'✓', folder:'▧'};
+const types = {
+  PKB: ['Kunjungan', 'Lainnya'],
+  Kredit: ['Survei', 'Analisis', 'Prospek', 'Lainnya'],
+  PDM: ['Tabungan Simple', 'Penabung Besar', 'Tauman', 'Lainnya'],
+};
+const baseTargets = [
+  {id:'p1', team:'PKB', staff:'rina', title:'Kunjungan', unit:'kegiatan', target:3, type:'Kunjungan'},
+  {id:'p2', team:'PKB', staff:'bayu', title:'Kunjungan', unit:'kegiatan', target:2, type:'Kunjungan'},
+  {id:'k1', team:'Kredit', staff:'dimas', title:'Survei', unit:'kegiatan', target:3, type:'Survei'},
+  {id:'k2', team:'Kredit', staff:'dimas', title:'Analisis', unit:'kegiatan', target:2, type:'Analisis'},
+  {id:'k3', team:'Kredit', staff:'alina', title:'Survei', unit:'kegiatan', target:2, type:'Survei'},
+  {id:'d1', team:'PDM', staff:'maya', title:'Nasabah Baru', unit:'nasabah', target:3, manual:1},
+  {id:'d2', team:'PDM', staff:'maya', title:'NOA', unit:'rekening', target:4, manual:2},
+  {id:'d3', team:'PDM', staff:'maya', title:'Entrian Tauman', unit:'entri', target:8, manual:4},
+  {id:'d4', team:'PDM', staff:'maya', title:'Saldo Bersih Tauman', unit:'rupiah', target:2500000, manual:1700000},
+  {id:'d5', team:'PDM', staff:'maya', title:'Penabung Besar', unit:'nasabah', target:3, manual:1},
+  {id:'d6', team:'PDM', staff:'maya', title:'Tabungan Simple', unit:'rekening', target:6, manual:2},
+  {id:'d7', team:'PDM', staff:'maya', title:'Nasabah Baru Tauman', unit:'nasabah', target:3, manual:1},
+];
+const seedReports = [
+  ['LP-007','dimas','Survei','Dikirim','10:40'],
+  ['LP-006','maya','Tauman','Dikirim','10:15'],
+  ['LP-005','rina','Kunjungan','Disetujui','10:03'],
+  ['LP-004','dimas','Survei','Disetujui','09:50'],
+  ['LP-003','alina','Survei','Disetujui','09:25'],
+  ['LP-002','dimas','Survei','Disetujui','09:00'],
+  ['LP-001','bayu','Kunjungan','Perlu revisi','08:40'],
+];
+function initial() {
+  return {
+    mode:'web', web:'overview', mobile:'home', team:'Kredit', filter:'Semua', reportFilter:'Semua status',
+    times:{rina:{in:'08:03'}, bayu:{in:'08:06',breakStart:'12:01'}, dimas:{}, alina:{in:'07:54'}, maya:{in:'08:00',breakStart:'12:04',breakEnd:'13:04'}},
+    targets:baseTargets.map(item=>({...item})), extra:[], corrections:[], count:8,
+    reports:seedReports.map(([id,staff,type,status,time])=>({id,staff,type,status,time,team:person(staff).team, fields:{ref:'DEMO-'+id.slice(-3), amount:'1', from:'08:15', to:'09:30', outcome:staff==='rina'?'Bayar':'', note:'Contoh laporan untuk uji alur.'}, reason:status==='Perlu revisi'?'Lengkapi catatan hasil kunjungan.':'', photo:null})),
+    reportId:null, formType:null, formFields:{}, formPhoto:null, error:''
+  };
+}
+let state = initial();
+let toastTimer;
+function person(id){return people.find(item=>item.id===id);}
+function actor(){return person(actors[state.team]);}
+function escapeHTML(value=''){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const esc = escapeHTML;
+const byTeam = (items)=>items.filter(item=>state.filter==='Semua'||item.team===state.filter);
+function mark(){return '<span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>';}
+function icon(name){return '<span class="sym" aria-hidden="true">'+icons[name]+'</span>';}
+function announce(text){clearTimeout(toastTimer);toast.textContent=text;toastTimer=setTimeout(()=>toast.textContent='',2900);}
+function pill(text){const kind=['Disetujui','Bekerja','Pulang'].includes(text)?'good':['Dikirim','Istirahat','Menunggu koreksi'].includes(text)?'warn':text==='Perlu revisi'?'bad':'';return '<span class="pill '+kind+'">'+esc(text)+'</span>';}
+function position(id){
+  const t=state.times[id];
+  if(t.out)return 'Pulang';
+  if(t.breakStart&&!t.breakEnd)return 'Istirahat';
+  return t.in?'Bekerja':'Belum masuk';
+}
+function minutes(time){const [h,m]=time.split(':').map(Number);return h*60+m;}
+function duration(t){if(!t.in||!t.out)return '—';const off=t.breakStart&&t.breakEnd?minutes(t.breakEnd)-minutes(t.breakStart):0;const work=minutes(t.out)-minutes(t.in)-off;return Math.floor(work/60)+' j '+(work%60)+' mnt';}
+function actual(item){return item.manual!==undefined?item.manual:state.reports.filter(report=>report.staff===item.staff&&report.type===item.type&&report.status==='Disetujui').length;}
+function percentage(a,b){return b>0?Math.round(a/b*100):null;}
+function metricValue(value,unit){return (unit==='rupiah'?'Rp':'')+Number(value).toLocaleString('id-ID');}
+function metricPair(a,b,unit){return metricValue(a,unit)+' / '+metricValue(b,unit)+(unit==='rupiah'?'':' '+unit);}
+function track(ratio){return '<div class="track" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,ratio??0))+'%"></i></div>';}
+function summary(personId){
+  const items=state.targets.filter(item=>item.staff===personId);
+  if(!items.length)return '<p class="empty">Belum ada indikator untuk akun ini.</p>';
+  return items.map(item=>{
+    const value=actual(item), rate=percentage(value,item.target);
+    return '<div class="indicator"><div class="mobile-progress"><strong>'+esc(item.title)+'</strong><span>'+metricPair(value,item.target,item.unit)+'</span></div>'+track(rate)+'<small>'+(rate===null?'Tidak berlaku':rate+'% tercapai')+'</small></div>';
+  }).join('');
+}
+function button(text, attribute, val, cls='btn neutral'){return '<button type="button" class="'+cls+'" data-'+attribute+'="'+esc(val)+'">'+text+'</button>';}
+function brand(subtitle){return '<div class="brand">'+mark()+'<div><strong>BPR Kotabaru</strong><small>'+esc(subtitle)+'</small></div></div>';}
+function side(){
+  const items=[['overview','Ringkasan'],['attendance','Presensi'],['reports','Kegiatan'],['targets','Target & realisasi'],['settings','Pengaturan']];
+  return '<aside class="side">'+brand('Monitoring petugas')+'<div><div class="sidelabel">Operasional</div><nav class="side-nav" aria-label="Menu dashboard">'+items.map(([value,label])=>'<button type="button" data-web="'+value+'"'+(state.web===value?' class="active" aria-current="page"':'')+'>'+icon(value)+label+'</button>').join('')+'</nav></div><div class="side-user"><span class="face light">AD</span><div><strong>Admin Demo</strong><br><small>Simulasi akses lintas tim</small></div></div></aside>';
+}
+function filters(){
+  return '<div class="filterbar" aria-label="Pilih tim"><span class="small">Tim</span>'+['Semua',...teams].map(team=>'<button type="button" class="tag-button" data-filter="'+team+'" aria-pressed="'+(state.filter===team)+'">'+team+'</button>').join('')+'</div>';
+}
+function topline(){
+  return '<div class="topline"><span class="period">Monitoring Petugas / BPR Kotabaru</span><span class="weatherless"><i class="dot"></i>'+dateLine+' · WITA</span></div>';
+}
+function title(name,desc){return '<div class="page-title"><h1>'+name+'</h1><p>'+desc+'</p></div>';}
+function card(value,total,label,sub,symbol){
+  return '<div class="metric"><div class="card-head"><span class="small">'+label+'</span>'+icon(symbol)+'</div><div class="number">'+value+(total!==null?'<span>/ '+total+'</span>':'')+'</div><small>'+sub+'</small></div>';
+}
+function roster(staff, compact=false){
+  return '<div class="tablewrap"><table aria-label="Daftar presensi"><thead><tr><th>Petugas</th><th>Tim</th><th>Status</th><th>Masuk</th><th>Pulang</th>'+(compact?'':'<th>Istirahat</th><th>Kerja efektif</th>')+'</tr></thead><tbody>'+staff.map(p=>{
+    const t=state.times[p.id];
+    const pause=t.breakStart&&t.breakEnd?minutes(t.breakEnd)-minutes(t.breakStart)+' mnt':t.breakStart?'Sedang aktif':'—';
+    return '<tr><td><strong>'+p.name+'</strong></td><td>'+p.team+'</td><td>'+pill(position(p.id))+'</td><td class="mono">'+(t.in||'—')+'</td><td class="mono">'+(t.out||'—')+'</td>'+(compact?'':'<td>'+pause+'</td><td>'+duration(t)+'</td>')+'</tr>';
+  }).join('')+'</tbody></table></div>';
+}
+function listReports(reports, source, limit=Infinity){
+  if(!reports.length)return '<p class="empty">Belum ada laporan pada filter ini.</p>';
+  return reports.slice(0,limit).map(r=>'<div class="line-item"><div class="line-main"><span class="iconbox">'+icon('reports')+'</span><div><strong>'+esc(r.type)+'</strong><small>'+(source==='web'?esc(person(r.staff).name)+' · '+r.team:esc(r.id)+' · '+esc(r.time||'Draf'))+'</small></div></div>'+button(pill(r.status),'review',r.id,'quiet')+'</div>').join('');
+}
+function overview(){
+  const staff=byTeam(people);
+  const reports=byTeam(state.reports).filter(r=>r.status!=='Draf');
+  const pending=reports.filter(r=>r.status==='Dikirim').length;
+  const nWorking=staff.filter(p=>state.times[p.id].in).length;
+  const nBreak=staff.filter(p=>position(p.id)==='Istirahat').length;
+  const primary={PKB:'Kunjungan',Kredit:'Survei',PDM:'Nasabah Baru'};
+  const progress=teams.filter(t=>state.filter==='Semua'||t===state.filter).map(t=>{
+    const items=state.targets.filter(item=>item.team===t&&item.title===primary[t]);
+    const a=items.reduce((sum,item)=>sum+actual(item),0);
+    const b=items.reduce((sum,item)=>sum+item.target,0);
+    return '<div class="progress-line"><div><strong>'+t+'</strong><small>'+primary[t]+'</small></div>'+track(percentage(a,b))+'<b>'+a+' / '+b+'</b></div>';
+  }).join('');
+  return '<section class="hero"><div><div class="eyebrow">'+dateLine+' · WITA</div><h1>Ringkasan operasional</h1><p>Pantau presensi, kegiatan dan target tim hari ini.</p></div>'+button('Buka antrean reviu','queue','pending','btn')+'</section>'+filters()+
+    '<div class="stats">'+card(nWorking,staff.length,'Sudah absen masuk','Petugas pada tim terpilih','attendance')+card(nBreak,null,'Sedang istirahat','Sesi istirahat aktif','attendance')+card(reports.length,null,'Laporan masuk','Seluruh status yang terkirim','reports')+card(pending,null,'Menunggu reviu','Laporan berstatus Dikirim','check')+'</div>'+
+    '<div class="two"><section class="panel"><div class="card-head"><div><h2>Capaian per tim</h2><p class="small">Realisasi dan target pada indikator terpilih</p></div>'+button('Lihat target','web','targets','btn flat')+'</div><div class="mini-cards">'+progress+'</div></section><section class="panel"><div class="card-head"><h2>Kegiatan terbaru</h2>'+button('Lihat daftar','web','reports','btn flat')+'</div>'+listReports(reports,'web',3)+'</section></div>'+
+    '<section class="panel"><div class="card-head"><h2>Status presensi</h2>'+button('Lihat presensi','web','attendance','btn flat')+'</div>'+roster(staff,true)+'</section>';
+}
+function attendancePage(){
+  const rows=byTeam(state.corrections);
+  const corrections=rows.length?rows.map(row=>'<div class="line-item"><div><strong>'+esc(person(row.staff).name)+'</strong><p class="small">'+esc(row.label)+' · '+esc(row.time)+' WITA · '+esc(row.reason)+'</p></div><div>'+pill(row.status)+(row.status==='Menunggu koreksi'?' '+button('Setujui','approve-correction',row.id,'btn neutral'):'')+'</div></div>').join(''):'<p class="empty">Belum ada pengajuan koreksi.</p>';
+  return title('Presensi petugas','Jam masuk, istirahat, pulang, dan koreksi.')+filters()+'<section class="panel"><div class="card-head"><h2>Catatan hari ini</h2></div>'+roster(byTeam(people))+'</section><section class="panel" style="margin-top:14px"><div class="card-head"><h2>Koreksi presensi</h2></div>'+corrections+'</section>';
+}
+function activityPage(){
+  const options=['Semua status','Dikirim','Disetujui','Perlu revisi'];
+  const reports=byTeam(state.reports).filter(r=>r.status!=='Draf'&&(state.reportFilter==='Semua status'||r.status===state.reportFilter));
+  const rows=reports.map(r=>'<tr><td><strong>'+esc(r.type)+'</strong><br><small>'+r.id+'</small></td><td>'+esc(person(r.staff).name)+'</td><td>'+r.team+'</td><td class="mono">'+r.time+' WITA</td><td>'+pill(r.status)+'</td><td>'+button('Buka laporan','review',r.id,'btn flat')+'</td></tr>').join('');
+  return title('Kegiatan petugas','Buka laporan, periksa bukti dan berikan keputusan reviu.')+filters()+'<section class="panel"><div class="card-head"><h2>Daftar laporan <span class="small">('+reports.length+')</span></h2><label class="small">Status <select class="field status-select" id="status-filter">'+options.map(s=>'<option'+(state.reportFilter===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label></div>'+(reports.length?'<div class="tablewrap"><table><thead><tr><th>Kegiatan</th><th>Petugas</th><th>Tim</th><th>Waktu</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="empty">Belum ada laporan pada filter ini.</p>')+'</section>';
+}
+function targetPage(){
+  const rows=byTeam(state.targets).map(t=>{
+    const a=actual(t), pct=percentage(a,t.target);
+    return '<tr><td><strong>'+esc(t.title)+'</strong><br><small>'+esc(t.unit)+'</small></td><td>'+esc(person(t.staff).name)+'</td><td>'+t.team+'</td><td>'+metricValue(t.target,t.unit)+'</td><td>'+metricValue(a,t.unit)+'</td><td>'+(pct===null?'Tidak berlaku':pct+'%')+'</td><td>'+button('Atur target','edit-target',t.id,'btn flat')+'</td></tr>';
+  }).join('');
+  return title('Target & realisasi','Capaian harian per petugas dan indikator.')+filters()+'<section class="panel"><div class="card-head"><div><h2>Indikator hari ini</h2><p class="small">Satuan dan sumber realisasi mengikuti indikator.</p></div></div><div class="tablewrap"><table><thead><tr><th>Indikator</th><th>Petugas</th><th>Tim</th><th>Target</th><th>Realisasi</th><th>Capaian</th><th>Tindakan</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+}
+function settingsPage(){
+  const cards=teams.map(team=>'<section class="panel"><div class="card-head"><div><h2>'+team+'</h2><p class="small">Versi '+(1+state.extra.filter(x=>x.team===team).length)+'</p></div></div><strong>Jenis laporan</strong><ul>'+types[team].map(t=>'<li>'+t+'</li>').join('')+'</ul><div style="margin-top:14px"><strong>Kolom tambahan</strong>'+(state.extra.filter(x=>x.team===team).map(x=>'<p class="small">'+esc(x.label)+' · '+esc(x.type)+'</p>').join('')||'<p class="small">Belum ada</p>')+'</div><div style="margin-top:12px">'+button('Tambah kolom uji','add-field',team,'btn neutral')+'</div></section>').join('');
+  return title('Pengaturan formulir','Lihat jenis kegiatan dan uji penambahan kolom menurut tim.')+'<div class="prefgrid">'+cards+'</div>';
+}
+function web(){
+  const pages={overview,attendance:attendancePage,reports:activityPage,targets:targetPage,settings:settingsPage};
+  return '<main class="web">'+side()+'<section class="content">'+topline()+pages[state.web]()+'</section></main>';
+}
+function mobileHeader(){
+  return '<div class="phone-status"><span>08:00 WITA</span><b aria-hidden="true">▮▮ ▰</b></div><div class="phone-head">'+brand(actor().name)+'<span class="role">'+state.team+'</span></div>';
+}
+function mobileTitle(name,desc=''){
+  return '<div class="phone-headline"><h1>'+name+'</h1>'+(desc?'<p class="small">'+desc+'</p>':'')+'</div>';
+}
+function punchCard(){
+  const keys=state.times[actor().id], status=position(actor().id);
+  const next=keys.out?null:!keys.in?actions[0]:!keys.breakStart?actions[1]:!keys.breakEnd?actions[2]:actions[3];
+  const stamps=actions.map(action=>'<div class="'+(keys[action.key]?'done':'')+'"><span>'+action.short+'</span><strong>'+(keys[action.key]||'—')+'</strong></div>').join('');
+  const main=next?button(next.button,'punch',next.key,'btn primary fit'):'<span class="small">Kerja efektif '+duration(keys)+'</span>';
+  const optional=next?.key==='breakStart'?button('Pulang','punch','out','btn neutral'):'';
+  return '<section class="clockcard"><div class="card-head"><div><div class="eyebrow">Presensi hari ini</div><div class="clock-title">'+status+'</div></div><span class="pill night">WITA</span></div><div class="punches">'+stamps+'</div><div class="clock-actions">'+main+optional+'</div></section>';
+}
+function mobileHome(){
+  const recent=state.reports.filter(r=>r.staff===actor().id);
+  const target=state.targets.find(t=>t.staff===actor().id);
+  const a=actual(target);
+  return '<div class="phone-headline"><div class="eyebrow">'+dateLine+'</div><h1>Hari ini</h1></div>'+punchCard()+'<button class="new-action" type="button" data-new="true"><span>Catat kegiatan</span>'+icon('add')+'</button>'+
+    '<section class="paper"><div class="card-head"><h2>Target hari ini</h2>'+button('Lihat semua','mobile','performance','quiet')+'</div><div class="mobile-progress"><strong>'+target.title+'</strong><span>'+metricPair(a,target.target,target.unit)+'</span></div>'+track(percentage(a,target.target))+'</section>'+
+    '<section class="paper"><div class="card-head"><h2>Kegiatan terbaru</h2>'+button('Riwayat','mobile','history','quiet')+'</div>'+listReports(recent,'android',2)+'</section>';
+}
+function mobileActivity(){
+  const items=state.reports.filter(item=>item.staff===actor().id);
+  return mobileTitle('Kegiatan','Laporan tim '+state.team+' untuk '+dateLine.toLowerCase()+'.')+'<button class="new-action" type="button" data-new="true"><span>Catat kegiatan</span>'+icon('add')+'</button><section class="paper"><div class="card-head"><h2>Laporan saya</h2></div>'+listReports(items,'android',8)+'</section>';
+}
+function mobilePerformance(){return mobileTitle('Kinerja','Realisasi dari kegiatan disetujui atau input harian terverifikasi.')+'<section class="paper"><div class="card-head"><h2>Target hari ini</h2><span class="pill">'+state.team+'</span></div>'+summary(actor().id)+'</section>'+(state.team==='PDM'?button('Catat realisasi harian','manual','pdm','btn primary fit'):'');}
+function mobileHistory(){
+  const items=state.reports.filter(item=>item.staff===actor().id);
+  const corrections=state.corrections.filter(item=>item.staff===actor().id);
+  return mobileTitle('Riwayat')+punchCard()+'<section class="paper"><div class="card-head"><h2>Koreksi presensi</h2>'+button('Ajukan koreksi','correction','start','quiet')+'</div>'+
+    (corrections.length?corrections.map(c=>'<div class="line-item"><div><strong>'+c.label+'</strong><p class="small">'+c.time+' WITA</p></div>'+pill(c.status)+'</div>').join(''):'<p class="small">Belum ada pengajuan koreksi.</p>')+
+    '</section><section class="paper"><div class="card-head"><h2>Riwayat kegiatan</h2></div>'+listReports(items,'android',12)+'</section>';
+}
+function input(name,label,type='text',attrs=''){
+  const previous=state.formFields[name]??'';
+  return '<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(previous)+'" '+attrs+'></label>';
+}
+function dropdown(name,label,options,selected,required=false){
+  return '<label>'+label+'<select name="'+name+'" '+(required?'required':'')+'><option value="">Pilih</option>'+options.map(o=>'<option value="'+esc(o)+'"'+(selected===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>';
+}
+function newForm(){
+  const t=state.formType;
+  let fields='';
+  if(state.team==='PKB'&&t==='Kunjungan'){
+    fields=input('ref','Kode nasabah contoh','text','required maxlength="50" placeholder="Contoh DEMO-021"')+dropdown('outcome','Keterangan pembayaran',['Bayar','Tidak Bayar','Lainnya'],state.formFields.outcome,true);
+  }else if(state.team==='Kredit'&&t!=='Lainnya'){
+    fields=input('ref','Kode nasabah '+t.toLowerCase(),'text','required maxlength="50" placeholder="Contoh DEMO-021"')+input('amount','Jumlah debitur','number','required min="1" step="1"');
+  }else if(state.team==='PDM'&&['Tabungan Simple','Penabung Besar'].includes(t)){
+    const options=t==='Tabungan Simple'?['Mengambil tabungan','Mengantar penarikan','Lainnya']:['Mengambil tabungan','Mengantar penarikan','Prospek penabung besar','Lainnya'];
+    fields=dropdown('outcome','Kegiatan',options,state.formFields.outcome,true);
+  }else if(state.team==='PDM'&&t==='Tauman'){
+    fields='<p class="small">Masukkan saldo bersih, entrian dan nasabah baru melalui menu Kinerja.</p>';
+  }else{
+    fields=input('ref','Nama kegiatan','text','required maxlength="80"');
+  }
+  const custom=state.extra.filter(field=>field.team===state.team).map(field=>input(field.id,esc(field.label),field.type,'maxlength="80"')).join('');
+  const upload='<label>Bukti kegiatan <span class="file-pick">'+icon('add')+(state.formPhoto?esc(state.formPhoto.name):'Pilih foto atau PDF')+'<input type="file" name="evidence" accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Pilih bukti kegiatan"></span><small>Maksimal 5 MB</small></label>';
+  return mobileTitle(state.reportId?'Ubah laporan':'Catat kegiatan','Formulir tim '+state.team)+
+    '<section class="paper"><form id="activity-form" class="form">'+dropdown('activity','Jenis kegiatan',types[state.team],t,true)+
+    fields+'<div class="form-grid">'+input('from','Mulai (WITA)','time','required')+input('to','Selesai (WITA)','time','required')+'</div>'+
+    '<label>'+(state.team==='PKB'&&t==='Kunjungan'?'Catatan pembayaran':'Catatan kegiatan')+'<textarea name="note" maxlength="500" placeholder="Tulis hasil kegiatan" '+(state.team==='PKB'&&t==='Kunjungan'?'required':'')+'>'+esc(state.formFields.note)+'</textarea></label>'+
+    custom+upload+(state.error?'<p role="alert" class="form-error">'+esc(state.error)+'</p>':'')+'<div class="form-actions"><button class="btn neutral" type="submit" value="draft" formnovalidate>Simpan draf</button><button class="btn primary" type="submit" value="send">Kirim laporan</button></div></form></section>';
+}
+function android(){
+  const pages={home:mobileHome,activity:mobileActivity,history:mobileHistory,performance:mobilePerformance,form:newForm};
+  const navs=[['home','overview','Hari Ini'],['activity','reports','Kegiatan'],['performance','targets','Kinerja'],['history','history','Riwayat']];
+  return '<main class="studio"><section class="studio-note"><div class="eyebrow">PREVIEW ANDROID</div><h1>Aplikasi petugas</h1><p>Ganti tim untuk mencoba variasi formulir. Laporan yang Anda kirim muncul pada dashboard web demo.</p><section class="panel"><h3>Coba akun petugas</h3>'+
+    teams.map(team=>'<button type="button" class="tag-button role-button" data-team="'+team+'" aria-pressed="'+(state.team===team)+'">'+team+'</button>').join('')+
+    '<p class="small hint">Akun aktif '+actor().name+'</p></section><div class="panel optional-note"><h3>Uji lintas layar</h3><p class="small">Kirim kegiatan dari Android, buka antrean reviu di web, lalu lihat hasilnya di Riwayat dan Kinerja.</p></div></section>'+
+    '<section class="phone" aria-label="Layar aplikasi Android">'+mobileHeader()+'<div class="phone-scroll">'+pages[state.mobile]()+'</div><nav class="phone-nav" aria-label="Menu aplikasi petugas">'+navs.map(([page,symbol,label])=>'<button type="button" data-mobile="'+page+'"'+((state.mobile===page||(state.mobile==='form'&&page==='activity'))?' class="active" aria-current="page"':'')+'>'+icon(symbol)+label+'</button>').join('')+'</nav></section></main>';
+}
+function render(preserveScroll=false){
+  const offset=preserveScroll?(app.querySelector('.phone-scroll')?.scrollTop??0):0;
+  app.innerHTML=state.mode==='web'?web():android();
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode)));
+  if(preserveScroll)app.querySelector('.phone-scroll')?.scrollTo(0,offset);
+}
+function openDialog(title,subtitle,body){
+  dialog.innerHTML='<div class="dialog-pad"><div class="dialog-head"><div><h2 id="dialog-title">'+title+'</h2><p class="small">'+subtitle+'</p></div><button type="button" class="icon-btn" aria-label="Tutup dialog" data-close="true">×</button></div>'+body+'</div>';
+  if(!dialog.open)dialog.showModal();
+}
+function reportDetail(id){
+  const r=state.reports.find(item=>item.id===id);
+  const f=r.fields;
+  const data=[['Petugas',person(r.staff).name],['Tim',r.team],['Kode atau nama',f.ref||'—'],['Jumlah debitur',f.amount||'—'],['Waktu kegiatan',(f.from||'—')+' – '+(f.to||'—')+' WITA'],['Hasil',f.outcome||'—'],['Catatan',f.note||'—']];
+  state.extra.filter(field=>f[field.id]).forEach(field=>data.push([field.label,f[field.id]]));
+  const details='<dl class="details">'+data.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
+  const attachment=r.photo?'<div><h3>Bukti kegiatan</h3>'+(r.photo.type.startsWith('image/')?'<img class="evidence-preview" alt="Bukti laporan" src="'+esc(r.photo.url)+'">':'')+'<a class="evidence" href="'+esc(r.photo.url)+'" target="_blank" rel="noopener">'+esc(r.photo.name)+'</a></div>':'<p class="small">Bukti tidak terlampir pada laporan contoh ini.</p>';
+  const reason=r.reason?'<p class="notice" style="margin-top:10px">'+esc(r.reason)+'</p>':'';
+  let commands='';
+  if(state.mode==='web'&&r.status==='Dikirim'){
+    commands='<form id="review-form" class="form" data-id="'+r.id+'" style="margin-top:13px"><label>Catatan untuk petugas<textarea name="reason" maxlength="300" placeholder="Wajib jika meminta revisi"></textarea></label><p id="review-error" class="form-error" role="alert"></p><div class="review-foot"><button type="submit" class="btn neutral" value="revision">Minta revisi</button><button type="submit" class="btn primary" value="approve">Setujui laporan</button></div></form>';
+  }else if(state.mode==='android'&&['Perlu revisi','Draf'].includes(r.status)){
+    commands='<div class="review-foot">'+button(r.status==='Draf'?'Lanjutkan draf':'Revisi laporan','edit-report',r.id,'btn primary')+'</div>';
+  }
+  openDialog(esc(r.type),esc(r.id)+' · '+pill(r.status),details+attachment+reason+commands);
+}
+function beginReport(report){
+  state.mobile='form';state.reportId=report?.id??null;state.formType=report?.type??types[state.team][0];
+  state.formFields={...(report?.fields??{})};state.formPhoto=report?.photo??null;state.error='';
+  render();
+}
+function readActivity(form){
+  const fields=Object.fromEntries([...new FormData(form)].filter(([name])=>!['activity','evidence'].includes(name)));
+  state.formFields=fields;
+  return fields;
+}
+function saveReport(form,draft){
+  const fields=readActivity(form);
+  if(!draft&&fields.from>=fields.to){
+    state.error='Jam selesai harus setelah jam mulai.';
+    render(true); return;
+  }
+  if(!draft&&!state.formPhoto){
+    state.error='Tambahkan bukti foto atau PDF sebelum mengirim.';
+    render(true); return;
+  }
+  const existing=state.reports.find(item=>item.id===state.reportId);
+  const record={
+    id:existing?.id??'LP-'+String(state.count++).padStart(3,'0'),staff:actor().id,team:state.team,type:state.formType,
+    status:draft?'Draf':'Dikirim',time:draft?'':'14:20',reason:'',photo:state.formPhoto,fields
+  };
+  if(existing)Object.assign(existing,record);else state.reports.unshift(record);
+  state.mobile='activity'; render(); announce(draft?'Draf disimpan dalam sesi demo.':'Laporan dikirim ke dashboard demo.');
+}
+function punch(actionKey){
+  const t=state.times[actor().id], action=actions.find(a=>a.key===actionKey);
+  if(!action||t[action.key])return;
+  t[action.key]=action.time;render(true);announce(action.short+' tercatat pukul '+action.time+' WITA.');
+}
+function correction(){
+  openDialog('Koreksi presensi',dateLine+' · '+actor().name,
+    '<form id="correct-form" class="form">'+dropdown('action','Tindakan',actions.map(a=>a.short),'',true)+'<label>Jam usulan (WITA)<input name="time" type="time" required></label><label>Alasan<textarea name="reason" maxlength="200" required></textarea></label><div class="review-foot"><button type="submit" class="btn primary">Kirim koreksi</button></div></form>');
+}
+function approveCorrection(id){
+  const row=state.corrections.find(c=>c.id===id);
+  const action=actions.find(a=>a.short===row.label);
+  const previous=state.times[row.staff];
+  const next={...previous,[action.key]:row.time};
+  const ordered=actions.filter(a=>next[a.key]).map(a=>next[a.key]);
+  if((!next.in&&ordered.length)||(next.breakEnd&&!next.breakStart)||(next.out&&next.breakStart&&!next.breakEnd)||ordered.some((v,i)=>i>0&&v<=ordered[i-1])){
+    announce('Koreksi belum bisa disetujui. Periksa urutan jam.');return;
+  }
+  row.original=previous[action.key];row.status='Disetujui';state.times[row.staff]=next;
+  render();announce('Koreksi disetujui.');
+}
+function editTarget(id){
+  const t=state.targets.find(item=>item.id===id);
+  openDialog('Atur target',esc(t.title)+' · '+esc(person(t.staff).name)+' · '+dateLine,
+    '<form id="target-form" class="form" data-id="'+id+'"><label>Target ('+esc(t.unit)+')<input type="number" min="0" step="1" name="target" required value="'+t.target+'"></label><div class="review-foot"><button type="submit" class="btn primary">Simpan target</button></div></form>');
+}
+function manual(){
+  const options=state.targets.filter(t=>t.staff===actor().id&&t.manual!==undefined);
+  openDialog('Catat realisasi harian','Tim PDM · '+dateLine,
+    '<form id="manual-form" class="form">'+options.map(t=>'<label>'+esc(t.title)+' ('+esc(t.unit)+')<input type="number" min="0" step="1" name="'+t.id+'" value="'+t.manual+'" required></label>').join('')+'<div class="review-foot"><button type="submit" class="btn primary">Simpan realisasi demo</button></div></form>');
+}
+function addField(team){
+  openDialog('Tambah kolom formulir','Tim '+esc(team),
+    '<form id="field-form" class="form" data-team="'+esc(team)+'"><label>Nama kolom<input name="label" required maxlength="40" placeholder="Contoh Rencana tindak lanjut"></label><label>Jenis kolom<select name="type"><option value="text">Teks</option><option value="number">Angka</option></select></label><div class="review-foot"><button type="submit" class="btn primary">Simpan kolom simulasi</button></div></form>');
+}
+document.addEventListener('click',event=>{
+  const el=event.target.closest('button');
+  if(!el||el.type==='submit')return;
+  const d=el.dataset;
+  if(el.id==='reset-demo'){state=initial();render();announce('Data demo diatur ulang.');return;}
+  if(d.close){dialog.close();return;}
+  if(d.mode){state.mode=d.mode;render();return;}
+  if(d.web){state.web=d.web;if(d.web==='reports')state.reportFilter='Semua status';render();return;}
+  if(d.queue){state.web='reports';state.reportFilter='Dikirim';render();return;}
+  if(d.filter){state.filter=d.filter;render();return;}
+  if(d.team){state.team=d.team;state.mobile='home';render();return;}
+  if(d.mobile){state.mobile=d.mobile;render();return;}
+  if(d.new){beginReport(null);return;}
+  if(d.punch){punch(d.punch);return;}
+  if(d.review){reportDetail(d.review);return;}
+  if(d.editReport){const report=state.reports.find(r=>r.id===d.editReport);dialog.close();beginReport(report);return;}
+  if(d.correction){correction();return;}
+  if(d.approveCorrection){approveCorrection(d.approveCorrection);return;}
+  if(d.editTarget){editTarget(d.editTarget);return;}
+  if(d.manual){manual();return;}
+  if(d.addField)addField(d.addField);
+});
+document.addEventListener('change',event=>{
+  const el=event.target;
+  if(el.id==='status-filter'){state.reportFilter=el.value;render();return;}
+  const form=el.closest('#activity-form');
+  if(!form)return;
+  readActivity(form);
+  if(el.name==='activity'){
+    state.formType=el.value||types[state.team][0];delete state.formFields.ref;delete state.formFields.outcome;delete state.formFields.amount;
+    state.error='';render(true);
+  }
+  if(el.name==='evidence'&&el.files.length){
+    const file=el.files[0];
+    const allowed=['image/jpeg','image/png','image/webp','application/pdf'];
+    if(!allowed.includes(file.type)||file.size>5*1024*1024){state.error='Pilih foto JPEG, PNG, WebP atau PDF dengan ukuran maksimal 5 MB.';render(true);return;}
+    state.formPhoto={name:file.name,type:file.type,url:URL.createObjectURL(file)};state.error='';render(true);
+  }
+});
+document.addEventListener('submit',event=>{
+  const form=event.target;
+  event.preventDefault();
+  if(form.id==='activity-form'){saveReport(form,event.submitter?.value==='draft');return;}
+  const values=Object.fromEntries(new FormData(form));
+  let message='';
+  if(form.id==='review-form'){
+    const revise=event.submitter?.value==='revision', reason=values.reason.trim();
+    if(revise&&!reason){form.querySelector('#review-error').textContent='Isi alasan untuk meminta revisi.';return;}
+    const r=state.reports.find(report=>report.id===form.dataset.id);
+    r.status=revise?'Perlu revisi':'Disetujui';r.reason=reason;message=revise?'Catatan revisi dikirim ke petugas.':'Laporan disetujui dan rekap diperbarui.';
+  }
+  if(form.id==='target-form'){
+    const t=state.targets.find(item=>item.id===form.dataset.id);t.target=Number(values.target);message='Target diperbarui.';
+  }
+  if(form.id==='field-form'){
+    const label=values.label.trim();if(!label)return;
+    state.extra.push({team:form.dataset.team,id:'field'+(state.extra.length+1),label,type:values.type});message='Kolom muncul pada formulir tim di Android.';
+  }
+  if(form.id==='manual-form'){
+    state.targets.filter(t=>t.staff===actor().id&&t.manual!==undefined).forEach(t=>t.manual=Number(values[t.id]));message='Realisasi demo diperbarui.';
+  }
+  if(form.id==='correct-form'){
+    state.corrections.push({id:'CK-'+(state.corrections.length+1),staff:actor().id,team:state.team,label:values.action,time:values.time,reason:values.reason.trim(),status:'Menunggu koreksi'});
+    message='Pengajuan koreksi masuk ke dashboard.';
+  }
+  if(message){dialog.close();render();announce(message);}
+});
+render();
+</script>
+</body>
+</html>
