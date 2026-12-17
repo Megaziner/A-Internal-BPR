@@ -2,22 +2,24 @@
     $settingsUrl = $workspaceUrl.'?'.http_build_query(['tab' => 'pengaturan-kpi', 'team_id' => $team->id, 'month' => $kpiMonth]);
     $actionUrl = fn ($action, $key = null) => $settingsUrl.'&'.http_build_query(array_filter(['mode' => $action, 'key' => $key])).'#kelola-kpi';
     $official = \App\Http\KpiManageController::OFFICIAL;
+    $activityById = $types->keyBy('id');
     $componentNames = $metrics->whereNotNull('metric_key')->pluck('label', 'metric_key');
-    $sourceLabel = static function ($metric) use ($matchingForms, $official, $componentNames) {
+    $sourceLabel = static function ($metric) use ($matchingForms, $official, $componentNames, $activityById) {
         if ($metric->method === 'combined') {
             return ['Gabungan indikator', collect(\App\Domain\KpiPlan::components($metric))->map(fn ($key) => $componentNames[$key] ?? 'Komponen diarsipkan')->implode(' + ')];
         }
         if (isset($official[$metric->method])) {
             return ['Rekap resmi', $official[$metric->method][0]];
         }
-        $form = $matchingForms->get($metric->activity_type_id);
+        $form = $matchingForms->get($metric->activity_type_id ?? '');
         $field = collect($form?->fields ?? [])->firstWhere('key', $metric->number_key);
         $rule = match ($metric->method) {
             'funding' => 'Dana baru · '.$metric->choice_value,
             'sum' => 'Jumlahkan '.($field['label'] ?? 'kolom angka'),
             default => 'Hitung jumlah laporan',
         };
-        return [$form?->label ?? 'Formulir sumber', $rule.($metric->method !== 'funding' && $metric->choice_value ? ' · '.$metric->choice_value : '')];
+        $label = $form?->label ?? $activityById->get($metric->activity_type_id ?? '')?->label ?? 'Formulir sumber';
+        return [$label, $rule.($metric->method !== 'funding' && $metric->choice_value ? ' · '.$metric->choice_value : '')];
     };
 @endphp
 @if(in_array($mode, ['add', 'edit'], true))
@@ -56,7 +58,11 @@
                             <th scope="row">{{ $metric->label }}<small>{{ $metric->unit }}</small></th>
                             <td>
                                 {{ $source }}<small>{{ $rule }}</small>
-                                @if(!$mappingFlags[$metric->id])<small class="kpi-warning">Perlu pemetaan ulang</small>@endif
+                                @if($activityById->get($metric->activity_type_id ?? '')?->archived_at)
+                                    <small class="kpi-warning">Formulir diarsipkan</small>
+                                @elseif(!$mappingFlags[$metric->id])
+                                    <small class="kpi-warning">Perlu pemetaan ulang</small>
+                                @endif
                             </td>
                             <td>
                                 @if($metric->retired)

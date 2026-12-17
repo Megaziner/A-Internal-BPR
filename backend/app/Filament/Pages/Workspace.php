@@ -274,7 +274,7 @@ class Workspace extends Page {
         $targets = $mode === 'target' && $period?->month === $kpiMonth.'-01'
             ? DB::table('kpi_targets')->where('metric_id', $focus->id)->whereIn('user_id', $members->pluck('id'))->pluck('amount', 'user_id')
             : collect();
-        $matchingForms = $plans->forms($team->id);
+        $matchingForms = $plans->forms($team->id, $focus?->activity_type_id);
         $mappingFlags = $metrics->mapWithKeys(fn ($metric) => [$metric->id => $plans->mappingValid($matchingForms, $metric)]);
         $activeIds = $period?->enabled ? $plans->active($metrics)->pluck('id') : collect();
 
@@ -323,31 +323,38 @@ class Workspace extends Page {
                 ->get(['assignments.team_id','assignments.assignment_role','users.name']);
             $teamLeads=$assignments->where('assignment_role','kepala')->groupBy('team_id');
             $teamStaffCounts=$assignments->where('assignment_role','petugas')->countBy('team_id');
-            $typeCounts=$types->countBy('team_id');
+            $typeCounts=$types->whereNull('archived_at')->countBy('team_id');
             return compact('teamLeads','teamStaffCounts','typeCounts');
         }
         $listedTypes=$types->when($teamId,fn($rows)=>$rows->where('team_id',$teamId));
         if ($tab==='jenis') {
+            $filter=$request->validate(['hapus'=>'nullable|ulid','arsip'=>'nullable|boolean']);
+            $archiveView=$request->boolean('arsip');
+            $listedTypes=$archiveView ? $listedTypes->whereNotNull('archived_at') : $listedTypes->whereNull('archived_at');
+            $removal=!$archiveView && isset($filter['hapus']) ? $listedTypes->firstWhere('id',$filter['hapus']) : null;
             $versions=DB::table('forms')->whereIn('type_id',$listedTypes->pluck('id'))->orderByDesc('version')
                 ->get(['type_id','version','state'])->groupBy('type_id');
-            return compact('listedTypes','versions');
+            return compact('listedTypes','versions','archiveView','removal');
         }
+        $listedTypes=$listedTypes->whereNull('archived_at');
         $type=$request->input('type');
         abort_unless($type===null || is_string($type),404);
         $activeType=$type ? $listedTypes->firstWhere('id',$type) : $listedTypes->first();
-        abort_if($type && !$activeType,404);
+        $selectionUnavailable=$type && !$activeType;
+        $archivedType=$selectionUnavailable ? $types->whereNotNull('archived_at')->firstWhere('id',$type) : null;
         $form=$activeType?DB::table('forms')->where('type_id',$activeType->id)->orderByDesc('version')->first():null;
         $publishedVersion=$activeType?DB::table('forms')->where(['type_id'=>$activeType->id,'state'=>'published'])->max('version'):null;
         $savedFields=json_decode($form?->fields??'null',true)??[
             ['key'=>'mulai','label'=>'Waktu mulai','type'=>'time','required'=>true],
             ['key'=>'selesai','label'=>'Waktu selesai','type'=>'time','required'=>true],
         ];
-        $postedFields=old('fields');
+        $sameSubmission=$activeType && old('type_id')===$activeType->id;
+        $postedFields=$sameSubmission ? old('fields') : null;
         $fields=is_array($postedFields) && !array_filter($postedFields,fn($field)=>!is_array($field))
             ? $postedFields : $savedFields;
-        $baseVersion=old('base_version',$form?->version??0);
-        $baseHash=old('base_hash',hash('sha256',$form?->fields??''));
-        return compact('listedTypes','activeType','fields','baseVersion','baseHash','form','publishedVersion');
+        $baseVersion=$sameSubmission ? old('base_version',$form?->version??0) : ($form?->version??0);
+        $baseHash=$sameSubmission ? old('base_hash',hash('sha256',$form?->fields??'')) : hash('sha256',$form?->fields??'');
+        return compact('listedTypes','activeType','fields','baseVersion','baseHash','form','publishedVersion','selectionUnavailable','archivedType');
     }
 
     private function currentAssignments() {

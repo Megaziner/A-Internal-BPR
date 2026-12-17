@@ -28,6 +28,10 @@ Route::middleware(['auth:web','auth.session'])->prefix('operasi')->group(functio
     Route::post('kpi/kelola/{key}/impor', [KpiManageController::class, 'import'])->whereUlid('key')->name('kpi.manage.import');
     Route::post('kpi/kelola/{key?}', [KpiManageController::class, 'save'])->whereUlid('key')->name('kpi.manage.save');
     Route::post('tim',[D::class,'team']);
+    Route::post('jenis', [D::class, 'type'])->name('catalog.types.store');
+    Route::delete('jenis/{id}', [D::class, 'removeType'])->whereUlid('id')->name('catalog.types.destroy');
+    Route::post('jenis/{id}/pulihkan', [D::class, 'restoreType'])->whereUlid('id')->name('catalog.types.restore');
+    Route::post('formulir', [D::class, 'form'])->name('catalog.forms.store');
     Route::post('akun/{id}/password',[D::class,'resetPassword']);
     Route::post('akun',[D::class,'account']);Route::post('token/{id}',[D::class,'revoke']);
 });

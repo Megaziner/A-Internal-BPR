@@ -84,7 +84,7 @@ final class OfficerPortal
     public function activity(Request $request, MobileController $mobile, string $type)
     {
         return view('petugas.activity', [
-            'form' => $mobile->form($request, $type), 'report' => null, 'values' => [],
+            'form' => $mobile->form($request, $type, newReport: true), 'report' => null, 'values' => [],
             'draftId' => (string) Str::uuid(),
         ]);
     }

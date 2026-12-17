@@ -58,10 +58,16 @@ class MobileController {
     }
     public function types(Request $r){
         $team=Access::team($r->user(),Access::today());return ['data'=>DB::table('activity_types as t')->where('team_id',$team)
+            ->whereNull('t.archived_at')
             ->whereExists(fn($q)=>$q->selectRaw('1')->from('forms')->whereColumn('type_id','t.id')->where('state','published'))->orderBy('label')->get(['id','label'])];
     }
-    public function form(Request $r,string $id){
+    public function form(Request $r,string $id,bool $newReport=false){
         $t=DB::table('activity_types')->where(['id'=>$id,'team_id'=>Access::team($r->user(),Access::today())])->first();abort_unless($t,404);
+        if ($t->archived_at !== null) {
+            abort_if($newReport || !DB::table('reports')->where([
+                'type_id'=>$id,'user_id'=>$r->user()->id,'team_id'=>$t->team_id,'status'=>Reports::REVISION_REQUIRED,
+            ])->exists(),404);
+        }
         $v=DB::table('forms')->where(['type_id'=>$id,'state'=>'published'])->orderByDesc('version')->first();abort_unless($v,404);
         return Forms::publicForm($t,$v);
     }

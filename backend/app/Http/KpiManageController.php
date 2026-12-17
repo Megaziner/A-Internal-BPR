@@ -47,11 +47,12 @@ final class KpiManageController
             }
 
             $source = match ($data['source_type']) {
-                'report' => $plans->validateFormRule($plans->forms($team), $data) + ['unit' => $data['unit']],
+                'report' => $plans->validateFormRule($plans->forms($team, $metric?->activity_type_id), $data) + ['unit' => $data['unit']],
                 'funding' => [
                     'method' => 'funding', 'unit' => 'Rp', 'choice_key' => 'produk',
                     'choice_value' => $data['product'], 'number_key' => 'nominal_dana',
-                    'activity_type_id' => FundingKpi::activity($team, $request->user()->id),
+                    'activity_type_id' => ($metric?->method === 'funding' ? $metric->activity_type_id : null)
+                        ?? FundingKpi::activity($team, $request->user()->id),
                 ],
                 'official' => ['method' => $data['official'], 'unit' => self::OFFICIAL[$data['official']][1]],
                 'combined' => $this->combine($plans, $period, $data['components'], $key),

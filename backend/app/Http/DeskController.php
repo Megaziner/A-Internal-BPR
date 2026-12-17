@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Gate};
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 class DeskController {
     private function done(string $message){return back()->with('notice',$message);}
     private function decision(Request $r): array {
@@ -37,25 +38,66 @@ class DeskController {
                 Access::audit($r->user(),'Tambah jenis kegiatan',$id);
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['label'=>'Jenis kegiatan sudah ada pada tim ini.']);
+            throw ValidationException::withMessages(['label'=>'Nama jenis kegiatan sudah dipakai pada tim ini. Periksa daftar aktif dan arsip.']);
         }
         return redirect('/panel/ringkasan?'.http_build_query(['tab'=>'jenis','team_id'=>$p['team_id']]))->with('notice','Jenis kegiatan disimpan. Terbitkan formulirnya.');
     }
-    public function form(Request $r,Catalog $s){
-        Gate::authorize('manage-catalog');$p=$r->validate(['type_id'=>'required|ulid','base_version'=>'required|integer','base_hash'=>'required|string|size:64','mode'=>'required|in:draft,publish','fields'=>'required|array']);
-        $r->validate([
-            'fields.*'=>'array','fields.*.remove'=>'nullable','fields.*.required'=>'nullable',
-            'fields.*.options'=>'nullable|string','fields.*.options_lines'=>'nullable|string',
+    public function removeType(Request $request, Catalog $catalog, string $id)
+    {
+        Gate::authorize('manage-catalog');
+        $team = $request->validate(['team_id' => 'nullable|integer|min:1'])['team_id'] ?? null;
+        $removed = $catalog->removeType($request->user(), $id);
+        return redirect('/panel/ringkasan?'.http_build_query(['tab' => 'jenis', 'team_id' => $team]))
+            ->with('notice', $removed ? 'Jenis kegiatan dihapus.' : 'Jenis kegiatan dipindahkan ke Arsip.');
+    }
+
+    public function restoreType(Request $request, Catalog $catalog, string $id)
+    {
+        Gate::authorize('manage-catalog');
+        $team = $request->validate(['team_id' => 'nullable|integer|min:1'])['team_id'] ?? null;
+        $catalog->restoreType($request->user(), $id);
+        return redirect('/panel/ringkasan?'.http_build_query(['tab' => 'jenis', 'arsip' => 1, 'team_id' => $team]))
+            ->with('notice', 'Jenis kegiatan dikembalikan ke daftar aktif.');
+    }
+
+    public function form(Request $request, Catalog $catalog)
+    {
+        Gate::authorize('manage-catalog');
+        $data = $request->validate([
+            'type_id' => 'required|ulid', 'team_id' => 'nullable|integer|min:1',
+            'base_version' => 'required|integer|min:0', 'base_hash' => 'required|string|size:64',
+            'mode' => 'required|in:draft,publish', 'fields' => 'required|array',
         ]);
-        $fields=[];foreach($p['fields'] as $f){
-            if(!empty($f['remove']))continue;
-            $f['required']=!empty($f['required']);
-            $options=array_key_exists('options_lines',$f)
-                ? preg_split('/\R/u',$f['options_lines']??'') : explode('|',$f['options']??'');
-            $f['options']=array_values(array_filter(array_map('trim',$options),fn($v)=>$v!==''));
-            $fields[]=$f;
+        $request->validate([
+            'fields.*' => 'array', 'fields.*.remove' => 'nullable', 'fields.*.required' => 'nullable',
+            'fields.*.options' => 'nullable|string', 'fields.*.options_lines' => 'nullable|string',
+            'fields.*.when' => 'nullable|string|max:40', 'fields.*.value' => 'nullable|string|max:100',
+        ]);
+        $fields = [];
+        foreach ($data['fields'] as $field) {
+            if (!empty($field['remove'])) {
+                continue;
+            }
+            $field['required'] = !empty($field['required']);
+            $options = array_key_exists('options_lines', $field)
+                ? preg_split('/\R/u', $field['options_lines'] ?? '') : explode('|', $field['options'] ?? '');
+            $field['options'] = array_values(array_filter(array_map('trim', $options ?: []), fn ($option) => $option !== ''));
+            $fields[] = $field;
         }
-        $p['fields']=$fields;$s->form($r->user(),$p,$p['mode']==='publish');return $this->done('Versi formulir disimpan.');
+        $data['fields'] = $fields;
+        $publish = $data['mode'] === 'publish';
+        $url = '/panel/ringkasan?'.http_build_query([
+            'tab' => 'formulir', 'type' => $data['type_id'], 'team_id' => $data['team_id'] ?? null,
+        ]);
+        try {
+            $catalog->form($request->user(), $data, $publish);
+        } catch (HttpExceptionInterface $error) {
+            if ($request->expectsJson() || !in_array($error->getStatusCode(), [404, 409], true)) {
+                throw $error;
+            }
+            return redirect($url)->withErrors(['formulir' => $error->getMessage() ?: 'Jenis kegiatan sudah tidak tersedia.']);
+        }
+        return redirect($url)->with('notice', $publish ? 'Versi formulir diterbitkan.' : 'Draf formulir disimpan.');
     }
     public function account(Request $r,Catalog $s){
         Gate::authorize('manage-catalog');$id=$r->validate(['id'=>'nullable|integer|exists:users,id'])['id']??null;

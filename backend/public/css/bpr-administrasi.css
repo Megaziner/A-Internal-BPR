@@ -64,6 +64,10 @@ dialog.bpr-admin-drawer {
 }
 .bpr-workspace .desk .bpr-admin-outline:hover { background: #edf4fc; }
 .bpr-workspace .desk .bpr-admin-outline:disabled { opacity: .55; }
+.bpr-workspace .desk .bpr-type-danger { color: #a42431; border-color: #e8cace; }
+.bpr-workspace .desk .bpr-type-danger:hover { background: #fff1f2; }
+.bpr-workspace .desk .bpr-type-confirm { background: #a42431; color: white; }
+.bpr-workspace .desk .bpr-type-confirm:hover { background: #891c28; }
 .bpr-admin-split { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(245px,1fr); gap: 13px; align-items: start; }
 .bpr-editor-list, .bpr-editor-preview-fields { display: grid; gap: 8px; }
 .bpr-editor-field { border: 1px solid var(--line); border-radius: 9px; }

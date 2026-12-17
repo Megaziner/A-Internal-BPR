@@ -36,7 +36,7 @@
                 <select name="form_id" data-kpi-form>
                     <option value="">Pilih formulir</option>
                     @foreach($matchingForms as $form)
-                        <option value="{{ $form->id }}" @selected(old('form_id', $metric?->activity_type_id) === $form->id)>{{ $form->label }}</option>
+                        <option value="{{ $form->id }}" @selected(old('form_id', $metric?->activity_type_id) === $form->id)>{{ $form->label }}{{ $form->archived_at ? ' · Arsip' : '' }}</option>
                     @endforeach
                 </select>
             </label>

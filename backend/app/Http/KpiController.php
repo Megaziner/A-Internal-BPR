@@ -83,7 +83,7 @@ final class KpiController
 
     private function creditActivities(object $period): void
     {
-        $type = DB::table('activity_types')->where(['team_id' => $period->team_id, 'label' => 'Kegiatan kredit'])->first();
+        $type = DB::table('activity_types')->where(['team_id' => $period->team_id, 'label' => 'Kegiatan kredit'])->whereNull('archived_at')->first();
         $schema = $type ? DB::table('forms')->where(['type_id' => $type->id, 'state' => 'published'])
             ->orderByDesc('version')->value('fields') : null;
         $fields = $schema ? array_column(json_decode($schema, true, flags: JSON_THROW_ON_ERROR), null, 'key') : [];
@@ -145,7 +145,8 @@ final class KpiController
             abort_unless($period, 404);
             $form = DB::table('forms as f')->join('activity_types as t', 't.id', '=', 'f.type_id')
                 ->where(['t.id' => $data['activity_type_id'], 't.team_id' => $period->team_id, 'f.state' => 'published'])
-                ->orderByDesc('f.version')->first(['f.fields']);
+                ->whereNull('t.archived_at')
+                ->orderByDesc('f.version')->lockForUpdate()->first(['f.fields']);
             abort_unless($form, 404);
             $fields = array_column(json_decode($form->fields, true), null, 'key');
             $key = $data['method'] === 'sum' ? $data['number_key'] : null;

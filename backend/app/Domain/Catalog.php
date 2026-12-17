@@ -3,23 +3,82 @@ namespace App\Domain;
 use App\Models\User;
 use Illuminate\Support\Facades\{DB,Gate};
 class Catalog {
-    public function form(User $u,array $p,bool $publish): string {
-        Gate::forUser($u)->authorize('manage-catalog');
-        return DB::transaction(function()use($u,$p,$publish){
-            $type=DB::table('activity_types')->where('id',$p['type_id'])->lockForUpdate()->first();abort_unless($type,404);
-            $fields=Forms::checkSchema($p['fields']);
+    public function removeType(User $actor, string $id): bool
+    {
+        Gate::forUser($actor)->authorize('manage-catalog');
+        $team = DB::table('activity_types')->where('id', $id)->value('team_id');
+        abort_unless($team, 404);
+
+        return DB::transaction(function () use ($actor, $id, $team) {
+            DB::table('teams')->where('id', $team)->lockForUpdate()->first();
+            $types = DB::table('activity_types')->where('id', $id);
+            $type = (clone $types)->lockForUpdate()->first();
+            abort_unless($type, 404);
+            if ($type->archived_at !== null) {
+                return false;
+            }
+
+            $forms = DB::table('forms')->where('type_id', $id);
+            $used = (clone $forms)->where('state', 'published')->exists()
+                || DB::table('reports')->where('type_id', $id)->exists()
+                || DB::table('kpi_metrics')->where('activity_type_id', $id)->exists();
+            if ($used) {
+                $types->update(['archived_at' => now('UTC')]);
+                Access::audit($actor, 'Arsipkan jenis kegiatan', $id);
+                return false;
+            }
+
+            $forms->delete();
+            $types->delete();
+            Access::audit($actor, 'Hapus jenis kegiatan', $id);
+            return true;
+        }, 3);
+    }
+
+    public function restoreType(User $actor, string $id): void
+    {
+        Gate::forUser($actor)->authorize('manage-catalog');
+        DB::transaction(function () use ($actor, $id) {
+            $types = DB::table('activity_types')->where('id', $id);
+            $type = (clone $types)->lockForUpdate()->first();
+            abort_unless($type, 404);
+            if ($type->archived_at !== null) {
+                $types->update(['archived_at' => null]);
+                Access::audit($actor, 'Pulihkan jenis kegiatan', $id);
+            }
+        }, 3);
+    }
+
+    public function form(User $actor, array $data, bool $publish): string
+    {
+        Gate::forUser($actor)->authorize('manage-catalog');
+        return DB::transaction(function () use ($actor, $data, $publish) {
+            $type = DB::table('activity_types')->where('id', $data['type_id'])->lockForUpdate()->first();
+            abort_unless($type, 404);
+            abort_if($type->archived_at !== null, 409, 'Jenis kegiatan telah diarsipkan. Pulihkan jenis kegiatan untuk mengedit formulirnya.');
+
+            $versions = DB::table('forms')->where('type_id', $type->id)->orderByDesc('version');
+            $head = (clone $versions)->first();
+            $version = $head?->version ?? 0;
+            abort_unless((int) $data['base_version'] === (int) $version, 409, 'Versi sudah berubah. Buka ulang editor.');
+            abort_unless(hash_equals(hash('sha256', $head?->fields ?? ''), $data['base_hash']), 409, 'Isi draf telah berubah. Buka ulang editor.');
+
+            $fields = Forms::checkSchema($data['fields']);
             FundingKpi::protectForm($type->id, $fields);
-            $versions=DB::table('forms')->where('type_id',$type->id);
-            $draft=(clone $versions)->where('state','draft')->first();$latest=(clone $versions)->max('version')??0;
-            abort_unless((int)$p['base_version']===(int)$latest,409,'Versi sudah berubah. Buka ulang editor.');
-            $head=(clone $versions)->orderByDesc('version')->first();
-            abort_unless(hash_equals(hash('sha256',$head->fields??''),$p['base_hash']),409,'Isi draf telah berubah. Buka ulang editor.');
-            $data=['fields'=>json_encode($fields,JSON_THROW_ON_ERROR),'state'=>$publish?'published':'draft','published_at'=>$publish?now():null,'author_id'=>$u->id];
-            $id=$draft->id??Access::id();
-            if($draft)DB::table('forms')->where('id',$id)->update($data);
-            else DB::table('forms')->insert($data+['id'=>$id,'type_id'=>$type->id,'version'=>$latest+1]);
-            Access::audit($u,$publish?'Terbitkan formulir':'Simpan rancangan formulir',$id);return $id;
-        });
+            $values = [
+                'fields' => json_encode($fields, JSON_THROW_ON_ERROR), 'state' => $publish ? 'published' : 'draft',
+                'published_at' => $publish ? now() : null, 'author_id' => $actor->id,
+            ];
+            $draft = $versions->where('state', 'draft')->first();
+            $id = $draft?->id ?? Access::id();
+            if ($draft) {
+                DB::table('forms')->where('id', $id)->update($values);
+            } else {
+                DB::table('forms')->insert($values + ['id' => $id, 'type_id' => $type->id, 'version' => $version + 1]);
+            }
+            Access::audit($actor, $publish ? 'Terbitkan formulir' : 'Simpan rancangan formulir', $id);
+            return $id;
+        }, 3);
     }
     public function resetPassword(User $actor,string $id,string $password): void {
         Gate::forUser($actor)->authorize('manage-catalog');

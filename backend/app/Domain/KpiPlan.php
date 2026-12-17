@@ -62,11 +62,13 @@ final class KpiPlan
         return DB::table('kpi_periods')->where('id', $periodId)->first();
     }
 
-    public function forms(int $team): Collection
+    public function forms(int $team, ?string $keepType = null): Collection
     {
         return DB::table('forms as f')->join('activity_types as t', 't.id', '=', 'f.type_id')
-            ->where(['t.team_id' => $team, 'f.state' => 'published'])->orderByDesc('f.version')
-            ->get(['t.id', 't.label', 'f.fields'])->unique('id')->sortBy('label')->map(function (object $type) {
+            ->where(['t.team_id' => $team, 'f.state' => 'published'])
+            ->where(fn ($query) => $query->whereNull('t.archived_at')->when($keepType, fn ($query) => $query->orWhere('t.id', $keepType)))
+            ->orderByDesc('f.version')
+            ->get(['t.id', 't.label', 't.archived_at', 'f.fields'])->unique('id')->sortBy('label')->map(function (object $type) {
                 $type->fields = json_decode($type->fields, true, flags: JSON_THROW_ON_ERROR);
                 return $type;
             })->keyBy('id');

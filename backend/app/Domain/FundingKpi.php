@@ -18,7 +18,8 @@ final class FundingKpi
     public static function activity(int $team, int $author): string
     {
         $existing = DB::table('kpi_metrics as m')->join('kpi_periods as p', 'p.id', '=', 'm.period_id')
-            ->where('p.team_id', $team)->where('m.method', 'funding')->value('m.activity_type_id');
+            ->join('activity_types as t', 't.id', '=', 'm.activity_type_id')
+            ->where('p.team_id', $team)->where('m.method', 'funding')->whereNull('t.archived_at')->value('m.activity_type_id');
         if ($existing) {
             return $existing;
         }

@@ -25,9 +25,10 @@
                     @unless($form)<span class="bpr-pill">Belum ada versi</span>@endunless
                 </div>
             </header>
-            <form method="post" action="{{ url('operasi/formulir') }}" data-form-editor>
+            <form method="post" action="{{ route('catalog.forms.store') }}" data-form-editor>
                 @csrf
                 <input type="hidden" name="type_id" value="{{ $activeType->id }}">
+                <input type="hidden" name="team_id" value="{{ $f['team_id'] }}">
                 <input type="hidden" name="base_hash" value="{{ $baseHash }}">
                 <input type="hidden" name="base_version" value="{{ $baseVersion }}">
                 <div data-field-list class="bpr-editor-list">
@@ -51,6 +52,14 @@
             <div data-form-preview class="bpr-editor-preview-fields"></div>
         </section>
     </div>
+@elseif($selectionUnavailable)
+    <section class="box">
+        <h2>{{ $archivedType ? 'Jenis kegiatan diarsipkan' : 'Formulir tidak tersedia' }}</h2>
+        <p>{{ $archivedType ? 'Pulihkan jenis kegiatan dari arsip untuk mengedit formulirnya.' : 'Pilih jenis kegiatan yang aktif pada filter tim ini.' }}</p>
+        @if($archivedType)
+            <a class="bpr-secondary" href="{{ $workspaceUrl.'?'.http_build_query(['tab'=>'jenis','arsip'=>1,'team_id'=>$archivedType->team_id]) }}">Buka arsip</a>
+        @endif
+    </section>
 @else
     <section class="box"><h2>Belum ada jenis kegiatan</h2><p>Buat jenis kegiatan terlebih dahulu untuk tim ini.</p>
         <a class="bpr-secondary" href="{{ $workspaceUrl.'?'.http_build_query(array_filter(['tab'=>'jenis','team_id'=>$f['team_id']])) }}">Buka Jenis Kegiatan</a>

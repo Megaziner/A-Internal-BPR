@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <link rel="stylesheet" href="{{ asset('css/bpr-workspace-layout.css') }}">
 @if($admin)
-    <link rel="stylesheet" href="{{ asset('css/bpr-administrasi.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/bpr-administrasi.css').'?v=0.15.1' }}">
     <script src="{{ asset('js/bpr-administrasi.js') }}" defer></script>
 @endif
 @if($tab==='atk'&&!$admin)

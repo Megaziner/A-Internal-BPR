@@ -4,6 +4,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\{DB,Storage};
+use Illuminate\Validation\ValidationException;
 class Reports {
     public const RECORDED = 'Tercatat';
     public const REVISION_REQUIRED = 'Perlu revisi';
@@ -20,6 +21,9 @@ class Reports {
         $hash=$file?hash_file('sha256',$file->getRealPath()):null;
         $result = Access::once($u,'report:'.($reportId??'new'),$key,$p+['sha256'=>$hash],function()use($u,$p,$file,$reportId,$hash){
             $team=Access::team($u,$p['work_date']); $type=DB::table('activity_types')->where('id',$p['type_id'])->where('team_id',$team)->lockForUpdate()->first(); abort_unless($type,404);
+            if ($type->archived_at !== null && $reportId === null) {
+                throw ValidationException::withMessages(['type_id' => 'Jenis kegiatan telah diarsipkan. Pilih kegiatan lain untuk laporan baru.']);
+            }
             $form=DB::table('forms')->where(['type_id'=>$type->id,'state'=>'published'])->orderByDesc('version')->first();
             abort_unless($form && $form->id===$p['form_version_id'],409,'FORM_VERSION_STALE');
             $payload=Forms::clean(json_decode($form->fields,true),$p['payload'],$file);
