@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 final class TeamKpi
 {
-    public function __construct(private KpiPlan $plans, private KpiInputs $inputs)
+    public function __construct(private KpiPlan $plans, private KpiInputs $inputs, private KpiTargets $targets)
     {
     }
 
@@ -28,6 +28,16 @@ final class TeamKpi
     public function roster(int $team, string $month, ?int $userId = null): Collection
     {
         [$from, $to] = $this->dates($month);
+        return $this->assigned($team, $from, $to, $userId);
+    }
+
+    public function yearRoster(int $team, int $year, ?int $userId = null): Collection
+    {
+        return $this->assigned($team, $year.'-01-01', $year.'-12-31', $userId);
+    }
+
+    private function assigned(int $team, string $from, string $to, ?int $userId): Collection
+    {
         return DB::table('assignments as a')->join('users as u', 'u.id', '=', 'a.user_id')
             ->where(['a.team_id' => $team, 'a.assignment_role' => 'petugas'])
             ->where('a.starts_on', '<=', $to)
@@ -54,7 +64,7 @@ final class TeamKpi
         ];
     }
 
-    public function summary(User $viewer, int $team, string $month, ?int $officer = null): array
+    public function summary(User $viewer, int $team, string $month, ?int $officer = null, bool $withBasis = false): array
     {
         $roster = $this->scopedPeople($viewer, $team, $month, $officer);
         $period = $this->plans->effective($team, $month);
@@ -77,55 +87,60 @@ final class TeamKpi
         $amounts = $this->actuals($team, $month, $baseRules, $officers);
         $imported = $baseRules->whereIn('method', array_keys(KpiInputs::METHODS))->isEmpty()
             ? collect() : $this->inputs->totals($team, $from, $to, $officers);
-        $targets = $period->month === $from
-            ? DB::table('kpi_targets')->whereIn('metric_id', $baseRules->pluck('id'))->whereIn('user_id', $officers)
-                ->get()->groupBy('user_id')->map(fn ($rows) => $rows->pluck('amount', 'metric_id'))
-            : collect();
+        $targets = $this->targets->month($team, $month, $period, $baseRules, $officers);
         $hasBalance = $rules->contains('method', 'balance') || (!$period->managed && $rules->contains('method', 'disbursement'));
         $balance = $hasBalance ? $this->inputs->balance($team, $from, $to, $officers) : null;
         $funding = $rules->where('method', 'funding')->pluck('id', 'choice_value');
         $dpk = !$period->managed && $funding->has(['Tabungan', 'Deposito']);
         $byKey = $baseRules->whereNotNull('metric_key')->keyBy('metric_key');
         $metrics = $rules->map(fn ($rule) => [
-            'id' => $rule->id, 'label' => $rule->label, 'unit' => $rule->unit, 'method' => $rule->method,
+            'id' => $rule->id, 'label' => $rule->label, 'unit' => KpiPlan::unitKey($rule->unit), 'method' => $rule->method,
+            'key' => $rule->metric_key ?? (string) $rule->id, 'summary_order' => $rule->summary_order,
+            'parts' => $rule->method === 'combined' ? KpiPlan::components($rule) : [$rule->metric_key ?? (string) $rule->id],
             'product' => $rule->method === 'funding' ? $rule->choice_value : null,
         ])->all();
         if ($dpk) {
-            $metrics[] = ['id' => 'dpk', 'label' => 'Total DPK', 'unit' => 'Rp', 'method' => 'dpk'];
+            $metrics[] = ['id' => 'dpk', 'key' => 'dpk', 'label' => 'Total DPK', 'unit' => 'Rp', 'method' => 'dpk',
+                'summary_order' => null, 'product' => null, 'parts' => $baseRules->whereIn('id', $funding->values())
+                    ->map(fn ($rule) => $rule->metric_key ?? (string) $rule->id)->values()->all()];
         }
         $displayed = array_fill_keys(array_column($metrics, 'id'), true);
 
         $rows = [];
         foreach ($roster as $person) {
             $values = [];
+            $basis = [];
             foreach ($baseRules as $rule) {
-                $target = $targets[$person->id][$rule->id] ?? null;
-                $target = $target === null ? null : (self::integerTarget($rule) ? (int) $target : (float) $target);
+                $target = $targets[$person->id][$rule->id]['amount'] ?? null;
+                if ($withBasis) {
+                    $basis[$rule->metric_key ?? (string) $rule->id] = $target;
+                }
                 $actual = $amounts[$person->id][$rule->id] ?? 0;
                 if (isset(KpiInputs::METHODS[$rule->method])) {
                     $entry = $imported[KpiInputs::METHODS[$rule->method]][$person->id] ?? null;
                     $actual = match ($rule->method) {
                         'balance' => $balance['amounts'][$person->id] ?? null,
-                        'disbursement' => (int) ($entry->nominal ?? 0),
-                        default => (int) ($entry->quantity ?? 0),
+                        'disbursement' => $entry ? (int) $entry->nominal : null,
+                        default => $entry ? (int) $entry->quantity : null,
                     };
                 }
-                $values[$rule->id] = $this->figures($target, $actual);
+                $values[$rule->id] = self::figures($target, $actual);
             }
             foreach ($rules->where('method', 'combined') as $rule) {
-                $values[$rule->id] = $this->combine(array_map(
+                $values[$rule->id] = self::combine(array_map(
                     fn ($key) => $values[$byKey[$key]->id], KpiPlan::components($rule)
                 ));
             }
             if ($dpk) {
-                $values['dpk'] = $this->combine([$values[$funding['Tabungan']], $values[$funding['Deposito']]]);
+                $values['dpk'] = self::combine([$values[$funding['Tabungan']], $values[$funding['Deposito']]]);
             }
-            $rows[] = ['id' => $person->id, 'name' => $person->name, 'values' => array_intersect_key($values, $displayed)];
+            $row = ['id' => $person->id, 'name' => $person->name, 'values' => array_intersect_key($values, $displayed)];
+            $rows[] = $withBasis ? $row + ['basis' => $basis] : $row;
         }
 
         $totals = [];
         foreach ($metrics as $metric) {
-            $totals[$metric['id']] = $this->combine(array_map(fn ($row) => $row['values'][$metric['id']], $rows));
+            $totals[$metric['id']] = self::combine(array_map(fn ($row) => $row['values'][$metric['id']], $rows));
         }
 
         $credit = collect($metrics)->firstWhere('method', 'disbursement');
@@ -301,7 +316,7 @@ final class TeamKpi
         return is_numeric($value) && is_finite((float) $value) ? round((float) $value, 2) : 0;
     }
 
-    private function figures(int|float|null $target, int|float|null $actual): array
+    public static function figures(int|float|null $target, int|float|null $actual): array
     {
         $gap = $target === null || $actual === null ? null : $actual - $target;
         return [
@@ -312,12 +327,12 @@ final class TeamKpi
         ];
     }
 
-    private function combine(array $values): array
+    public static function combine(array $values): array
     {
         $pending = array_filter($values, fn ($value) => $value['target'] === null);
         $actuals = array_filter(array_column($values, 'actual'), fn ($value) => $value !== null);
-        return $this->figures(!$values || $pending ? null : array_sum(array_column($values, 'target')),
-            $values && !$actuals ? null : array_sum($actuals));
+        return self::figures(!$values || $pending ? null : array_sum(array_column($values, 'target')),
+            !$actuals ? null : array_sum($actuals));
     }
 
     private function dates(string $month): array

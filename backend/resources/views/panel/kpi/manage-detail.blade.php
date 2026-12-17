@@ -9,25 +9,8 @@
     @if($mode === 'target')
         @if($focus->method === 'combined')
             <p>Target dihitung dari jumlah target indikator sumber.</p>
-        @elseif($members->isEmpty())
-            <p>Belum ada petugas yang ditugaskan pada tim bulan ini.</p>
         @else
-            <form method="post" action="{{ route('kpi.manage.targets', $focus->metric_key) }}">
-                @csrf
-                <input type="hidden" name="team_id" value="{{ $team->id }}">
-                <input type="hidden" name="month" value="{{ $kpiMonth }}">
-                <div class="kpi-fields">
-                    @foreach($members as $member)
-                        @php($amount = $targets[$member->id] ?? null)
-                        <label>{{ $member->name }} ({{ $focus->unit }})
-                            <input type="number" name="targets[{{ $member->id }}]" min="0" max="999999999999999"
-                                step="{{ \App\Domain\TeamKpi::integerTarget($focus) ? '1' : '0.01' }}"
-                                value="{{ old('targets.'.$member->id, $amount) }}">
-                        </label>
-                    @endforeach
-                </div>
-                <button class="btn" type="submit">Simpan target bulanan</button>
-            </form>
+            @include('panel.kpi.targets')
         @endif
     @elseif($mode === 'import')
         @php($kind = \App\Domain\KpiInputs::METHODS[$focus->method] ?? null)

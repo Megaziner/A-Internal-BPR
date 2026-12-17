@@ -200,16 +200,10 @@ final class KpiController
             }
         }
 
-        DB::transaction(function () use ($request, $id, $data) {
+        DB::transaction(function () use ($request, $id, $data, $metric, $month) {
+            DB::table('teams')->where('id', $metric->team_id)->lockForUpdate()->first();
             DB::table('kpi_metrics')->where('id', $id)->lockForUpdate()->first();
-            foreach ($data['targets'] as $userId => $value) {
-                $key = ['metric_id' => $id, 'user_id' => $userId];
-                if ($value === null) {
-                    DB::table('kpi_targets')->where($key)->delete();
-                } else {
-                    DB::table('kpi_targets')->updateOrInsert($key, ['amount' => $value]);
-                }
-            }
+            app(\App\Domain\KpiTargets::class)->saveMonthly($metric, $metric->team_id, $month, $data['targets']);
             Access::audit($request->user(), 'Simpan target KPI', $id);
         }, 3);
 

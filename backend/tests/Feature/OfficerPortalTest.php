@@ -21,9 +21,12 @@ final class OfficerPortalTest extends TestCase
         $this->get('/petugas/manifest.webmanifest')->assertOk()->assertJsonPath('display', 'standalone');
         $this->post('/petugas/masuk', ['username' => 'petugas.kredit', 'password' => config('monitoring.pilot_password')])
             ->assertRedirect(route('petugas.home'));
-        $this->get('/petugas')->assertOk()->assertSee('KPI Saya');
+        $this->get('/petugas')->assertOk()->assertSee('bpr-petugas-app.js');
+        $this->getJson('/petugas/data/hari')->assertOk()->assertJsonStructure(['user', 'attendance', 'kpi']);
         $type = DB::table('activity_types')->where('label', 'Kegiatan kredit')->value('id');
-        $this->get('/petugas/kegiatan/'.$type)->assertOk()->assertSee('Jumlah debitur');
+        $this->get('/petugas/kegiatan/'.$type)->assertOk()->assertSee('data-screen="form"', false);
+        $this->getJson('/petugas/data/formulir/'.$type)->assertOk()
+            ->assertJsonPath('type_id', $type)->assertJsonFragment(['label' => 'Jumlah debitur']);
         $headers = ['Accept' => 'application/json', 'Idempotency-Key' => (string) Str::uuid()];
         $data = [
             'client_draft_id' => (string) Str::uuid(), 'work_date' => Access::today(), 'type_id' => $type,
@@ -35,9 +38,15 @@ final class OfficerPortalTest extends TestCase
         $this->post('/petugas/kegiatan/kirim', $data, $headers)->assertOk()->assertJsonPath('id', $id);
         $this->assertDatabaseCount('reports', 1);
         $this->assertDatabaseCount('personal_access_tokens', 0);
-        $this->get('/petugas/laporan/'.$id)->assertOk()->assertSee('Contoh Uji');
+        $this->get('/petugas/laporan/'.$id)->assertOk()->assertSee('data-screen="report"', false);
+        $proof = $this->getJson('/petugas/data/laporan/'.$id)->assertOk()
+            ->assertJsonPath('revisions.0.payload.nasabah_survei', 'Contoh Uji')->json('revisions.0.file_id');
+        $this->get('/petugas/data/foto/'.$proof)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->actingAs($this->user('petugas.pdm'))->get('/petugas/laporan/'.$id)->assertNotFound();
+        $this->getJson('/petugas/data/formulir/'.$type)->assertNotFound();
+        $this->get('/petugas/data/foto/'.$proof)->assertNotFound();
         $this->actingAs($this->user('admin'))->get('/petugas')->assertForbidden();
+        $this->getJson('/petugas/data/hari')->assertForbidden();
     }
 
     public function test_camera_evidence_is_validated_and_reused_on_retry(): void

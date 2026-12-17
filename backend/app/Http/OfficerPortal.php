@@ -2,11 +2,10 @@
 
 namespace App\Http;
 
-use App\Domain\{Access, Attendance, Inventory, Reports, Shift, TeamKpi};
+use App\Domain\{Access, Attendance, Reports, Shift, TeamKpi};
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, Hash, RateLimiter};
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class OfficerPortal
@@ -44,7 +43,9 @@ final class OfficerPortal
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('petugas.login');
+        return $request->expectsJson()
+            ? response()->json(['ok' => true])
+            : redirect()->route('petugas.login');
     }
 
     public function manifest()
@@ -53,16 +54,18 @@ final class OfficerPortal
             'id' => route('petugas.home', absolute: false), 'name' => 'Petugas BPR Kotabaru',
             'short_name' => 'Petugas BPR', 'lang' => 'id', 'start_url' => route('petugas.home', absolute: false),
             'scope' => route('petugas.home', absolute: false), 'display' => 'standalone',
-            'background_color' => '#f3f7fb', 'theme_color' => '#112e50',
+            'background_color' => '#f2f5f8', 'theme_color' => '#f2f5f8',
             'icons' => array_map(fn ($size) => [
-                'src' => asset('images/petugas-app-'.$size.'.png'), 'sizes' => $size.'x'.$size, 'type' => 'image/png',
+                // Resolve next to the portal on the origin that served the manifest.
+                'src' => '../images/petugas-app-'.$size.'.png',
+                'sizes' => $size.'x'.$size, 'type' => 'image/png', 'purpose' => 'any',
             ], [192, 512]),
         ], headers: ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'public, max-age=3600']);
     }
 
-    public function home(Request $request, MobileController $mobile, Attendance $attendance, TeamKpi $kpi)
+    public function home()
     {
-        return view('petugas.home', $mobile->home($request, $attendance, $kpi));
+        return view('petugas.app');
     }
 
     public function kpi(Request $request, TeamKpi $kpi, string $metric)
@@ -76,31 +79,30 @@ final class OfficerPortal
         return view('petugas.kpi', compact('source', 'month'));
     }
 
-    public function activities(Request $request, MobileController $mobile)
+    public function activities()
     {
-        return view('petugas.activities', ['types' => $mobile->types($request)['data']]);
+        return view('petugas.app', ['screen' => 'activities']);
     }
 
     public function activity(Request $request, MobileController $mobile, string $type)
     {
-        return view('petugas.activity', [
-            'form' => $mobile->form($request, $type, newReport: true), 'report' => null, 'values' => [],
-            'draftId' => (string) Str::uuid(),
-        ]);
+        $mobile->form($request, $type, newReport: true);
+
+        return view('petugas.app', ['screen' => 'form', 'selected' => $type]);
     }
 
-    public function revision(Request $request, MobileController $mobile, Reports $reports, string $id)
+    public function revision(Request $request, OfficerWebData $data, MobileController $mobile, Reports $reports, string $id)
     {
-        $report = $reports->detail($request->user(), $id);
-        abort_unless($report['status'] === Reports::REVISION_REQUIRED, 409, 'Laporan tidak sedang menunggu revisi.');
-        return view('petugas.activity', [
-            'form' => $mobile->form($request, $report['type_id']), 'report' => $report,
-            'values' => $report['revisions']->first()->payload, 'draftId' => $report['client_draft_id'],
-        ]);
+        $data->revision($request, $mobile, $reports, $id);
+
+        return view('petugas.app', ['screen' => 'revision', 'selected' => $id]);
     }
 
     public function history(Request $request, MobileController $mobile, Attendance $attendance)
     {
+        if (!$request->hasAny(['mode', 'from', 'to', 'page'])) {
+            return view('petugas.app', ['screen' => 'history']);
+        }
         $mode = $request->validate(['mode' => 'nullable|in:kegiatan,istirahat,koreksi'])['mode'] ?? 'kegiatan';
         $today = now('Asia/Makassar');
         if ($mode === 'istirahat' && !$request->filled('from') && !$request->filled('to')) {
@@ -118,7 +120,9 @@ final class OfficerPortal
 
     public function report(Request $request, Reports $reports, string $id)
     {
-        return view('petugas.report', ['report' => $reports->detail($request->user(), $id)]);
+        $reports->detail($request->user(), $id);
+
+        return view('petugas.app', ['screen' => 'report', 'selected' => $id]);
     }
 
     public function correction(Request $request)
@@ -130,11 +134,10 @@ final class OfficerPortal
         return view('petugas.correction', compact('fields'));
     }
 
-    public function atk(Request $request, Inventory $inventory, InventoryController $controller)
+    public function atk(Request $request)
     {
-        return view('petugas.atk', [
-            'items' => $inventory->items()->where('active', true)->get(['id', 'name', 'code', 'stock', 'unit']),
-            'results' => $controller->mobileRequests($request, $inventory), 'status' => $request->query('status'),
-        ]);
+        $status = $request->validate(['status' => 'nullable|in:Menunggu,Disetujui,Ditolak'])['status'] ?? '';
+
+        return view('petugas.app', ['screen' => 'stationery', 'selected' => $status]);
     }
 }

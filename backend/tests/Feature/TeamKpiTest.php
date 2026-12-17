@@ -87,7 +87,7 @@ final class TeamKpiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->flushSession();
         $this->actingAs($this->user('kepala.pdm'), 'web')->get($page)
-            ->assertOk()->assertSee('Rp70.000.000')->assertSee('70,00%')->assertSee('Top 5 petugas');
+            ->assertOk()->assertSee('Rp70.000.000')->assertSee('70,00%')->assertSee('Peringkat Marketing Funding');
         $this->postJson('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2026-12', 'enabled' => '0'])
             ->assertForbidden();
         $this->flushSession();

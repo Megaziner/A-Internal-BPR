@@ -1,18 +1,31 @@
-@extends('petugas.layout')
-@section('title', 'Masuk')
-@section('content')
-<section class="portal-card">
-    <h1>Masuk sebagai petugas</h1>
-    <p class="portal-muted">Gunakan akun petugas yang terdaftar di Monitoring Petugas BPR.</p>
-    @if($errors->any())
-        <div class="portal-notice is-error" role="alert">{{ $errors->first() }}</div>
-    @endif
-    <form class="portal-form" method="post" action="{{ route('petugas.login.submit') }}">
-        @csrf
-        <label>Nama pengguna<input name="username" value="{{ old('username') }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required></label>
-        <label>Sandi<input name="password" type="password" autocomplete="current-password" maxlength="200" required></label>
-        <button class="portal-button" type="submit">Masuk</button>
-    </form>
-</section>
-<p class="portal-muted">Di iPhone, buka lewat Safari lalu pilih <strong>Bagikan → Tambah ke Layar Utama</strong>.</p>
+@extends('petugas.document')
+@section('theme', '#102845')
+
+@section('body')
+<main class="login-screen">
+    <div class="login-panel">
+        <header class="login-brand">
+            <span class="login-mark"><img src="{{ asset('images/bpr-dashboard-brand.webp') }}" alt="Logo Bank Kotabaru"></span>
+            <div><strong>Monitoring Petugas</strong><span>Bank Kotabaru</span></div>
+        </header>
+        <section class="login-card">
+            <h1>Masuk sebagai petugas</h1>
+            @if($errors->any())
+                <p class="form-alert" role="alert">{{ $errors->first() }}</p>
+            @endif
+            <form method="post" action="{{ route('petugas.login.submit') }}">
+                @csrf
+                <label class="login-field">
+                    <input name="username" value="{{ old('username') }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder=" " required>
+                    <span>Nama pengguna</span>
+                </label>
+                <label class="login-field">
+                    <input name="password" type="password" autocomplete="current-password" maxlength="200" placeholder=" " required>
+                    <span>Sandi</span>
+                </label>
+                <button class="login-submit" type="submit">Masuk</button>
+            </form>
+        </section>
+    </div>
+</main>
 @endsection

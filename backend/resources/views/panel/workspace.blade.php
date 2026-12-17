@@ -10,8 +10,8 @@
 @endif
 <link rel="stylesheet" href="{{ asset('css/bpr-dashboard.css').'?v=0.10.0' }}">
 @if(in_array($tab, ['kpi', 'pengaturan-kpi'], true))
-    <link rel="stylesheet" href="{{ asset('css/bpr-kpi.css').'?v=0.15.0' }}">
-    <script defer src="{{ asset('js/bpr-kpi.js').'?v=0.15.0' }}"></script>
+    <link rel="stylesheet" href="{{ asset('css/bpr-kpi.css').'?v=0.16.1' }}">
+    <script defer src="{{ asset('js/bpr-kpi.js').'?v=0.16.1' }}"></script>
 @endif
 @if($tab==='atk'&&$admin)
     <link rel="stylesheet" href="{{ asset('css/bpr-atk-admin.css') }}">
@@ -80,9 +80,13 @@
             @elseif($tab==='atk'&&$admin)
                 @include('panel.atk.admin')
             @else
-            <header class="page-title">
-                <div><h1>{{ $heading }}</h1><p>{{ $intro }}</p></div>
-            </header>
+            @if($tab === 'kpi')
+                @include('panel.kpi.board-header')
+            @else
+                <header class="page-title">
+                    <div><h1>{{ $heading }}</h1><p>{{ $intro }}</p></div>
+                </header>
+            @endif
             <div @class(['section-stack','atk-grid'=>$tab==='atk'&&!$admin])>
             @if(session('notice'))<p role="status" class="box">{{ session('notice') }}</p>@endif
             @if($errors->any())<div class="box text-red-800" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif

@@ -32,7 +32,7 @@
             <div>
                 <h2>{{ $mode === 'archive' ? 'Arsip indikator' : 'Indikator dan target' }} · {{ $team->name }}</h2>
                 @if($period && substr($period->month, 0, 7) !== $kpiMonth)
-                    <p>Indikator mengikuti pengaturan {{ \Carbon\CarbonImmutable::parse($period->month)->locale('id')->translatedFormat('F Y') }}. Target disimpan per bulan.</p>
+                    <p>Indikator mengikuti pengaturan {{ \Carbon\CarbonImmutable::parse($period->month)->locale('id')->translatedFormat('F Y') }}.</p>
                 @elseif($mode !== 'archive')
                     <p>Pilih indikator yang tampil di dashboard tim dan KPI Saya.</p>
                 @endif
@@ -55,7 +55,9 @@
                     @forelse($metrics->where('retired', $mode === 'archive') as $metric)
                         @php([$source, $rule] = $sourceLabel($metric))
                         <tr>
-                            <th scope="row">{{ $metric->label }}<small>{{ $metric->unit }}</small></th>
+                            <th scope="row">{{ $metric->label }}<small>{{ $metric->unit }}
+                                @if($metric->summary_order > 0) · Kartu {{ $metric->summary_order }}@endif
+                            </small></th>
                             <td>
                                 {{ $source }}<small>{{ $rule }}</small>
                                 @if($activityById->get($metric->activity_type_id ?? '')?->archived_at)

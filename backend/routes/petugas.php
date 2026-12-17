@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\{FaceController, InventoryController, MobileController, OfficerOnly, OfficerPortal};
+use App\Http\{FaceController, InventoryController, MobileController, OfficerOnly, OfficerPortal, OfficerWebData};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('petugas')->name('petugas.')->group(function () {
@@ -10,6 +10,21 @@ Route::prefix('petugas')->name('petugas.')->group(function () {
 
     Route::middleware(['auth:web', 'auth.session', OfficerOnly::class, 'throttle:120,1'])->group(function () {
         Route::get('/', [OfficerPortal::class, 'home'])->name('home');
+        Route::prefix('data')->group(function () {
+            Route::get('profil', [MobileController::class, 'me']);
+            Route::get('hari', [MobileController::class, 'home']);
+            Route::get('istirahat', [MobileController::class, 'history']);
+            Route::get('jam', [MobileController::class, 'fieldClock']);
+            Route::get('formulir', [MobileController::class, 'types']);
+            Route::get('formulir/{type}', [OfficerWebData::class, 'form'])->whereUlid('type');
+            Route::get('laporan', [MobileController::class, 'listReports']);
+            Route::get('laporan/{id}', [MobileController::class, 'report'])->whereUlid('id');
+            Route::get('laporan/{id}/revisi', [OfficerWebData::class, 'revision'])->whereUlid('id');
+            Route::get('koreksi', [OfficerWebData::class, 'correctionHistory']);
+            Route::get('barang', [InventoryController::class, 'mobileItems']);
+            Route::get('pengajuan', [InventoryController::class, 'mobileRequests']);
+            Route::get('foto/{id}', [OfficerWebData::class, 'preview'])->whereUlid('id');
+        });
         Route::post('keluar', [OfficerPortal::class, 'logout'])->name('logout');
         Route::get('kpi/{metric}', [OfficerPortal::class, 'kpi'])->where('metric', 'dpk|[0-9]+')->name('kpi.source');
         Route::post('istirahat', [MobileController::class, 'event'])->name('attendance.submit');

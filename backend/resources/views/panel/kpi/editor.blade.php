@@ -89,6 +89,18 @@
             @endforelse
         </fieldset>
         <p class="kpi-rule-preview" data-kpi-preview aria-live="polite"></p>
+        <div class="kpi-fields">
+            <label>Tampilkan di ringkasan
+                <select name="summary_order">
+                    <option value="" @selected((string) old('summary_order', $metric?->summary_order) === '')>Otomatis sesuai papan tim</option>
+                    <option value="0" @selected((string) old('summary_order', $metric?->summary_order) === '0')>Grafik dan rincian saja</option>
+                    @for($i=1;$i<=4;$i++)
+                        <option value="{{ $i }}" @selected((int) old('summary_order', $metric?->summary_order) === $i)>Kartu prioritas {{ $i }}</option>
+                    @endfor
+                </select>
+                <small>Jika slot sudah dipakai, indikator sebelumnya bisa dipilih dari grafik dan rincian.</small>
+            </label>
+        </div>
         <label class="kpi-check">
             <input type="hidden" name="enabled" value="0">
             <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $metric ? ($metric->enabled && $period?->enabled) : true))>

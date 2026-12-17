@@ -1,6 +1,42 @@
 (() => {
     'use strict';
 
+    document.querySelectorAll('[data-kpi-period]').forEach(form => {
+        const views = [...form.querySelectorAll('[data-kpi-period-view]')];
+        if (!views.length) return;
+        const month = form.querySelector('[data-kpi-period-month]');
+        const year = form.querySelector('[data-kpi-period-year]');
+        const monthInput = month.querySelector('input');
+        const yearInput = year.querySelector('input');
+        function update(initial = false) {
+            const yearly = views.find(view => view.checked)?.value === 'year';
+            if (!initial && yearly && monthInput.value) yearInput.value = monthInput.value.slice(0, 4);
+            if (!initial && !yearly && yearInput.value) monthInput.value = yearInput.value + monthInput.value.slice(4);
+            month.hidden = yearly;
+            monthInput.disabled = yearly;
+            year.hidden = !yearly;
+            yearInput.disabled = !yearly;
+        }
+        views.forEach(view => view.addEventListener('change', () => update()));
+        update(true);
+    });
+
+    document.querySelectorAll('[data-kpi-target-plan]').forEach(form => {
+        const allocation = form.querySelector('[data-kpi-allocate]');
+        if (!allocation) return;
+        const months = form.querySelector('[data-kpi-month-inputs]');
+        function update() {
+            const custom = allocation.value === 'custom';
+            months.hidden = !custom;
+            months.querySelectorAll('input').forEach(input => {
+                input.required = custom;
+                input.disabled = !custom;
+            });
+        }
+        allocation.addEventListener('change', update);
+        update();
+    });
+
     function selectedText(select) {
         return select.value ? select.selectedOptions[0]?.textContent.trim() : '';
     }

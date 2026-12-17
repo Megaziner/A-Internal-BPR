@@ -28,8 +28,14 @@ final class KpiPlan
             }
             $keys = self::components($rule);
             return count($keys) >= 2 && $rules->whereIn('metric_key', $keys)
-                ->whereNotIn('method', ['combined', 'balance'])->where('unit', $rule->unit)->count() === count($keys);
+                ->whereNotIn('method', ['combined', 'balance'])
+                ->filter(fn ($part) => self::unitKey($part->unit) === self::unitKey($rule->unit))->count() === count($keys);
         })->values();
+    }
+
+    public static function unitKey(string $unit): string
+    {
+        return in_array(mb_strtolower(trim($unit)), ['rp', 'rp.', 'rupiah'], true) ? 'Rp' : $unit;
     }
 
     /** The caller holds the team's row lock for the complete write. */

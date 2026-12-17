@@ -2,7 +2,7 @@
 
 namespace App\Http;
 
-use App\Domain\{Access, FundingKpi, KpiInputs, KpiPlan, TeamKpi};
+use App\Domain\{Access, FundingKpi, KpiInputs, KpiPlan, KpiTargets, TeamKpi};
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Gate};
@@ -26,6 +26,7 @@ final class KpiManageController
             'source_type' => 'required|in:report,funding,official,combined',
             'unit' => 'nullable|required_if:source_type,report|string|max:24',
             'enabled' => 'required|boolean',
+            'summary_order' => 'nullable|integer|between:0,4',
             'calculation' => 'nullable|required_if:source_type,report|in:count,sum',
             'form_id' => 'nullable|required_if:source_type,report|ulid',
             'filter' => 'nullable|string|max:145',
@@ -66,6 +67,15 @@ final class KpiManageController
                 'activity_type_id' => null, 'choice_key' => null, 'choice_value' => null,
                 'number_key' => null, 'component_keys' => null,
             ];
+            if (array_key_exists('summary_order', $data)) {
+                $values['summary_order'] = $data['summary_order'];
+                if ($data['summary_order'] > 0) {
+                    DB::table('kpi_metrics')->where('period_id', $period->id)
+                        ->where('summary_order', $data['summary_order'])
+                        ->when($metric, fn ($query) => $query->where('id', '!=', $metric->id))
+                        ->update(['summary_order' => 0]);
+                }
+            }
             if ($metric) {
                 DB::table('kpi_metrics')->where('id', $metric->id)->update($values);
                 $id = $metric->id;
@@ -115,6 +125,7 @@ final class KpiManageController
     {
         if ($metric->enabled || in_array($metric->method, ['combined', 'funding'], true)
             || DB::table('kpi_targets')->where('metric_id', $metric->id)->exists()
+            || app(KpiTargets::class)->configured($period->team_id, $metric->metric_key)
             || DB::table('kpi_metrics')->where('metric_key', $metric->metric_key)->where('id', '!=', $metric->id)->exists()
             || DB::table('kpi_metrics')->where('component_keys', 'like', '%"'.$metric->metric_key.'"%')->exists()) {
             return false;
@@ -144,13 +155,8 @@ final class KpiManageController
                 if (!ctype_digit((string) $userId) || !$people->containsStrict((int) $userId)) {
                     throw ValidationException::withMessages(['targets' => 'Petugas harus ditugaskan pada tim untuk bulan ini.']);
                 }
-                $identity = ['metric_id' => $metric->id, 'user_id' => $userId];
-                if ($amount === null) {
-                    DB::table('kpi_targets')->where($identity)->delete();
-                } else {
-                    DB::table('kpi_targets')->updateOrInsert($identity, ['amount' => $amount]);
-                }
             }
+            app(KpiTargets::class)->saveMonthly($metric, $team, $month, $data['targets']);
             Access::audit($request->user(), 'Simpan target KPI', $metric->id);
         }, 3);
         return $this->back($team, $month, 'Target bulan ini disimpan.');
@@ -177,14 +183,19 @@ final class KpiManageController
     {
         $parts = $plans->rules($period)->where('retired', false)->whereIn('metric_key', $keys);
         if ($parts->count() !== count($keys) || in_array($key, $keys, true)
-            || $parts->pluck('unit')->unique()->count() !== 1 || $parts->whereIn('method', ['combined', 'balance'])->isNotEmpty()) {
+            || $parts->map(fn ($part) => KpiPlan::unitKey($part->unit))->unique()->count() !== 1
+            || $parts->whereIn('method', ['combined', 'balance'])->isNotEmpty()) {
             throw ValidationException::withMessages(['components' => 'Pilih sedikitnya dua indikator dasar dengan satuan yang sama.']);
         }
-        return ['method' => 'combined', 'unit' => $parts->first()->unit, 'component_keys' => json_encode($keys, JSON_THROW_ON_ERROR)];
+        return ['method' => 'combined', 'unit' => KpiPlan::unitKey($parts->first()->unit), 'component_keys' => json_encode($keys, JSON_THROW_ON_ERROR)];
     }
 
     private function validateChange(KpiPlan $plans, object $period, object $metric, array $source): void
     {
+        if (($source['unit'] !== $metric->unit || $source['method'] === 'combined' || TeamKpi::integerTarget((object) $source) !== TeamKpi::integerTarget($metric))
+            && app(KpiTargets::class)->configured($period->team_id, $metric->metric_key)) {
+            throw ValidationException::withMessages(['unit' => 'Indikator ini memiliki target terjadwal. Buat indikator baru jika satuan atau jenis angkanya berubah.']);
+        }
         if (($source['unit'] !== $metric->unit || $source['method'] === 'combined')
             && DB::table('kpi_targets')->where('metric_id', $metric->id)->exists()) {
             throw ValidationException::withMessages(['unit' => 'Perubahan ini memerlukan penyesuaian target. Kosongkan target bulan ini atau terapkan pada bulan berikutnya.']);

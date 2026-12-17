@@ -25,6 +25,7 @@ Route::middleware(['auth:web','auth.session'])->prefix('operasi')->group(functio
     Route::get('kpi/format/{kind}', [KpiController::class, 'template'])->name('kpi.template');
     Route::post('kpi/kelola/{key}/status', [KpiManageController::class, 'state'])->whereUlid('key')->name('kpi.manage.state');
     Route::post('kpi/kelola/{key}/target', [KpiManageController::class, 'targets'])->whereUlid('key')->name('kpi.manage.targets');
+    Route::post('kpi/kelola/{key}/jadwal-target', \App\Http\KpiTargetController::class)->whereUlid('key')->name('kpi.manage.schedule');
     Route::post('kpi/kelola/{key}/impor', [KpiManageController::class, 'import'])->whereUlid('key')->name('kpi.manage.import');
     Route::post('kpi/kelola/{key?}', [KpiManageController::class, 'save'])->whereUlid('key')->name('kpi.manage.save');
     Route::post('tim',[D::class,'team']);
