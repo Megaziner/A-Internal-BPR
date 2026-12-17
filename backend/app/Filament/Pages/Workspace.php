@@ -241,7 +241,16 @@ class Workspace extends Page {
 
         $kpi = app(TeamKpi::class);
         if (!$settings) {
-            return $data + ['scoreboard' => $kpi->summary($viewer, $team->id, $kpiMonth)];
+            $sourceFilter = $request->validate([
+                'metric' => 'nullable|regex:/^(dpk|[0-9]+)$/D', 'officer' => 'nullable|integer|min:1',
+                'source_page' => 'nullable|integer|min:1|max:100000',
+            ]);
+            $source = isset($sourceFilter['metric']) ? $kpi->sources(
+                $viewer, $team->id, $kpiMonth, (string) $sourceFilter['metric'],
+                isset($sourceFilter['officer']) ? (int) $sourceFilter['officer'] : null,
+                (int) ($sourceFilter['source_page'] ?? 1),
+            ) : null;
+            return $data + ['source' => $source, 'scoreboard' => $kpi->summary($viewer, $team->id, $kpiMonth)];
         }
 
         $period = $kpi->period($team->id, $kpiMonth);

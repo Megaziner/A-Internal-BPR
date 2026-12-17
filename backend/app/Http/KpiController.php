@@ -2,11 +2,13 @@
 
 namespace App\Http;
 
-use App\Domain\{Access, FundingKpi, TeamKpi};
+use App\Domain\{Access, FundingKpi, KpiInputs, TeamKpi};
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Gate};
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class KpiController
 {
@@ -17,20 +19,25 @@ final class KpiController
             'team_id' => 'required|integer|exists:teams,id',
             'month' => 'required|date_format:Y-m',
             'enabled' => 'required|boolean',
-            'preset' => 'nullable|in:funding,previous',
+            'preset' => 'nullable|in:funding,pdm,credit,previous',
         ]);
 
         DB::transaction(function () use ($request, $kpi, $data) {
             $team = (int) $data['team_id'];
-            DB::table('teams')->where('id', $team)->lockForUpdate()->first();
+            $teamRecord = DB::table('teams')->where('id', $team)->lockForUpdate()->first();
+            $preset = $data['preset'] ?? null;
+            $requiredTeam = match ($preset) {'pdm' => 'pdm', 'credit' => 'kredit', default => null};
+            if ($requiredTeam && mb_strtolower(trim($teamRecord->name)) !== $requiredTeam) {
+                throw ValidationException::withMessages(['preset' => 'Pilih paket sesuai tim.']);
+            }
             $key = ['team_id' => $team, 'month' => $data['month'].'-01'];
             DB::table('kpi_periods')->updateOrInsert($key, ['enabled' => (bool) $data['enabled']]);
             $period = $kpi->period($team, $data['month']);
 
-            if (($data['preset'] ?? null) === 'previous') {
+            if ($preset === 'previous') {
                 $this->copyPrevious($kpi, $period);
             }
-            if (($data['preset'] ?? null) === 'funding') {
+            if (in_array($preset, ['funding', 'pdm'], true)) {
                 $type = FundingKpi::activity($team, $request->user()->id);
                 foreach (FundingKpi::PRODUCTS as $product) {
                     DB::table('kpi_metrics')->updateOrInsert(
@@ -41,10 +48,59 @@ final class KpiController
                 }
             }
 
+            if ($preset === 'pdm') {
+                $this->importMetric($period, 'Nasabah baru', 'nasabah', 'customers');
+            }
+            if ($preset === 'credit') {
+                $this->importMetric($period, 'Pencairan kredit', 'Rp', 'disbursement');
+                $this->importMetric($period, 'Kredit cair', 'transaksi', 'loan_count');
+                $this->creditActivities($period);
+            }
+
             Access::audit($request->user(), 'Pengaturan KPI tim', $period->id);
         }, 3);
 
         return $this->backToSettings((int) $data['team_id'], $data['month'], 'Pengaturan KPI disimpan.');
+    }
+
+    private function importMetric(object $period, string $label, string $unit, string $method): void
+    {
+        $metrics = DB::table('kpi_metrics')->where('period_id', $period->id);
+        if ((clone $metrics)->where('method', $method)->exists()) {
+            (clone $metrics)->where('method', $method)->update(['enabled' => true]);
+            return;
+        }
+        $name = $label;
+        for ($suffix = 1; (clone $metrics)->where('label', $name)->exists(); $suffix++) {
+            $name = $label.' (impor '.$suffix.')';
+        }
+        DB::table('kpi_metrics')->insert([
+            'period_id' => $period->id, 'activity_type_id' => null, 'label' => $name, 'unit' => $unit, 'method' => $method,
+        ]);
+    }
+
+    private function creditActivities(object $period): void
+    {
+        $type = DB::table('activity_types')->where(['team_id' => $period->team_id, 'label' => 'Kegiatan kredit'])->first();
+        $schema = $type ? DB::table('forms')->where(['type_id' => $type->id, 'state' => 'published'])
+            ->orderByDesc('version')->value('fields') : null;
+        $fields = $schema ? array_column(json_decode($schema, true, flags: JSON_THROW_ON_ERROR), null, 'key') : [];
+        if (($fields['jenis']['type'] ?? null) !== 'choice' || !in_array('Survei', $fields['jenis']['options'], true)) {
+            return;
+        }
+        $rules = [['Laporan survei', 'laporan', 'count', null]];
+        if (($fields['debitur']['type'] ?? null) === 'number') {
+            $rules[] = ['Debitur disurvei', 'debitur', 'sum', 'debitur'];
+        }
+        foreach ($rules as [$label, $unit, $method, $number]) {
+            $key = ['period_id' => $period->id, 'label' => $label];
+            if (!DB::table('kpi_metrics')->where($key)->exists()) {
+                DB::table('kpi_metrics')->insert($key + [
+                    'activity_type_id' => $type->id, 'unit' => $unit, 'method' => $method,
+                    'number_key' => $number, 'choice_key' => 'jenis', 'choice_value' => 'Survei',
+                ]);
+            }
+        }
     }
 
     private function copyPrevious(TeamKpi $kpi, object $period): void
@@ -132,7 +188,7 @@ final class KpiController
         $month = substr($metric->month, 0, 7);
         $data = $request->validate([
             'targets' => 'required|array',
-            'targets.*' => ['nullable', $metric->unit === 'Rp' || $metric->method === 'count' ? 'integer' : 'decimal:0,2', 'min:0', 'max:999999999999999'],
+            'targets.*' => ['nullable', TeamKpi::integerTarget($metric) ? 'integer' : 'decimal:0,2', 'min:0', 'max:999999999999999'],
         ]);
         $people = $kpi->roster($metric->team_id, $month)->pluck('id');
         foreach (array_keys($data['targets']) as $person) {
@@ -155,6 +211,35 @@ final class KpiController
         }, 3);
 
         return $this->backToSettings($metric->team_id, $month, 'Target disimpan.');
+    }
+
+    public function import(Request $request, TeamKpi $kpi, KpiInputs $inputs, int $id): RedirectResponse
+    {
+        Gate::authorize('manage-catalog');
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(array_keys(KpiInputs::KINDS))],
+            'source' => 'required|file|extensions:xlsx,csv|max:2048',
+        ]);
+        $period = DB::table('kpi_periods')->where('id', $id)->first();
+        abort_unless($period, 404);
+        $required = $data['kind'] === 'customer' ? 'customers' : 'disbursement';
+        abort_unless($kpi->metrics($id)->where('method', $required)->exists(), 422, 'Aktifkan paket KPI yang sesuai pada periode ini.');
+        $result = $inputs->import($request->user(), $period, $data['kind'], $request->file('source'));
+        $message = 'Impor selesai. '.$result['saved'].' baris baru, '.$result['updated'].' saldo diperbarui, '
+            .$result['repeated'].' baris sudah tercatat.';
+        return $this->backToSettings($period->team_id, substr($period->month, 0, 7), $message);
+    }
+
+    public function template(string $kind): StreamedResponse
+    {
+        Gate::authorize('manage-catalog');
+        $format = KpiInputs::KINDS[$kind] ?? null;
+        abort_unless($format, 404);
+        return response()->streamDownload(static function () use ($format) {
+            $stream = fopen('php://output', 'wb');
+            fputcsv($stream, $format['header'], ',', '"', '');
+            fclose($stream);
+        }, 'format-kpi-'.$kind.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
     private function metric(int $id): object

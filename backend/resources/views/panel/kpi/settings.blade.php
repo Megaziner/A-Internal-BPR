@@ -1,5 +1,9 @@
 @php
     $hasFunding = $metrics->contains(fn ($item) => $item->method === 'funding');
+    $teamName = mb_strtolower(trim($team->name));
+    $imports = [];
+    if ($metrics->contains('method', 'customers')) $imports[] = 'customer';
+    if ($metrics->contains('method', 'disbursement')) $imports = [...$imports, 'loan', 'balance'];
 @endphp
 <section class="box kpi-box">
     <div class="kpi-heading">
@@ -22,7 +26,13 @@
         <label>Indikator
             <select name="preset">
                 <option value="">Gunakan pengaturan yang ada</option>
-                @unless($hasFunding)<option value="funding">Tambahkan paket Funding (DPK)</option>@endunless
+                @if($teamName === 'pdm')
+                    <option value="pdm">Aktifkan Papan DPK PDM dan Nasabah Baru</option>
+                @elseif($teamName === 'kredit')
+                    <option value="credit">Aktifkan paket Pencairan Kredit</option>
+                @elseif(!$hasFunding)
+                    <option value="funding">Tambahkan paket Funding (DPK)</option>
+                @endif
                 @if($metrics->isEmpty())<option value="previous">Salin indikator dari periode sebelumnya</option>@endif
             </select>
         </label>
@@ -35,16 +45,36 @@
 </section>
 
 @if($period)
+    @if($imports)
+        <section class="box kpi-box">
+            <div><h2>Impor realisasi</h2><p>Pilih file XLSX atau CSV UTF-8 untuk tim dan bulan di atas. Isi kolom username dengan akun petugas yang terdaftar.</p></div>
+            @foreach($imports as $kind)
+                <form class="kpi-filters kpi-import" method="post" enctype="multipart/form-data" action="{{ route('kpi.import', $period->id) }}">
+                    @csrf
+                    <input type="hidden" name="kind" value="{{ $kind }}">
+                    <label>{{ \App\Domain\KpiInputs::KINDS[$kind]['label'] }}
+                        <input type="file" name="source" accept=".xlsx,.csv" required>
+                    </label>
+                    <a class="btn secondary" href="{{ route('kpi.template', $kind) }}">Format CSV</a>
+                    <button class="btn" type="submit">Impor</button>
+                </form>
+            @endforeach
+        </section>
+    @endif
     <section class="box kpi-box">
         <div class="kpi-heading"><div><h2>Indikator dan target</h2><p>Target diisi per petugas. Kolom kosong ditampilkan sebagai belum diatur.</p></div></div>
         @forelse($metrics as $metric)
             <details class="kpi-details" @if($errors->has('targets') || $errors->has('targets.*')) open @endif>
                 <summary><strong>{{ $metric->label }}</strong><span>{{ $metric->unit }} · {{ $metric->enabled ? 'Aktif' : 'Nonaktif' }}</span></summary>
                 <div class="kpi-detail-body">
-                    <p>{{ $matchingForms->get($metric->activity_type_id)?->label ?? 'Formulir sumber' }} ·
-                        {{ match($metric->method) {'funding'=>'Dana masuk dari luar bank','count'=>'Jumlah laporan',default=>'Jumlah nilai kolom angka'} }}
-                        @if($metric->method !== 'funding' && $metric->choice_value) · {{ $metric->choice_value }} @endif
-                    </p>
+                    @if(isset(\App\Domain\KpiInputs::METHODS[$metric->method]))
+                        <p>Sumber data {{ \App\Domain\KpiInputs::KINDS[\App\Domain\KpiInputs::METHODS[$metric->method]]['label'] }} dari file impor.</p>
+                    @else
+                        <p>{{ $matchingForms->get($metric->activity_type_id)?->label ?? 'Formulir sumber' }} ·
+                            {{ match($metric->method) {'funding'=>'Dana masuk dari luar bank','count'=>'Jumlah laporan',default=>'Jumlah nilai kolom angka'} }}
+                            @if($metric->method !== 'funding' && $metric->choice_value) · {{ $metric->choice_value }} @endif
+                        </p>
+                    @endif
                     @if($members->isNotEmpty())
                         <form method="post" action="{{ url('operasi/kpi/indikator/'.$metric->id.'/target') }}">
                             @csrf
@@ -53,7 +83,7 @@
                                     @php($amount = $targets[$metric->id][$member->id] ?? null)
                                     <label>{{ $member->name }}
                                         <input name="targets[{{ $member->id }}]" type="number" min="0" max="999999999999999"
-                                            step="{{ $metric->unit === 'Rp' || $metric->method === 'count' ? '1' : '0.01' }}"
+                                            step="{{ \App\Domain\TeamKpi::integerTarget($metric) ? '1' : '0.01' }}"
                                             value="{{ $amount === null ? '' : ($amount + 0) }}">
                                     </label>
                                 @endforeach

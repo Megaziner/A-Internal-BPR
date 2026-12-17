@@ -12,7 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $m) {
         $m->trustProxies(at: '*');
         $m->alias(['mobile' => MobileOnly::class]);
-        $m->redirectGuestsTo('/panel/login');
+        $m->redirectGuestsTo(fn (Request $request) => $request->is('petugas', 'petugas/*')
+            ? route('petugas.login') : '/panel/login');
         if ($proxies = env('TRUSTED_PROXIES')) $m->trustProxies(at: explode(',', $proxies));
     })
     ->withExceptions(function (Exceptions $e) {

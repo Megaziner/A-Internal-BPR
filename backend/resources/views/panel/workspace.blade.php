@@ -10,7 +10,7 @@
 @endif
 <link rel="stylesheet" href="{{ asset('css/bpr-dashboard.css').'?v=0.10.0' }}">
 @if(in_array($tab, ['kpi', 'pengaturan-kpi'], true))
-    <link rel="stylesheet" href="{{ asset('css/bpr-kpi.css').'?v=0.12.0' }}">
+    <link rel="stylesheet" href="{{ asset('css/bpr-kpi.css').'?v=0.14.0' }}">
 @endif
 @if($tab==='atk'&&$admin)
     <link rel="stylesheet" href="{{ asset('css/bpr-atk-admin.css') }}">

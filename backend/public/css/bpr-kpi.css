@@ -36,6 +36,17 @@
 .bpr-workspace .kpi-rank-number { background:#f0f5fa; min-width:26px; text-align:center; border-radius:6px; color:#224f7b; }
 .bpr-workspace .kpi-details { border:1px solid #d9e6f2; border-radius:9px; }
 .bpr-workspace .kpi-details summary { cursor:pointer; padding:10px 13px; overflow-wrap:anywhere; }
+.bpr-workspace .kpi-source-link { display:inline-block; margin-top:10px; color:#1a5083; font-weight:650; text-decoration:underline; }
+.bpr-workspace .kpi-table-scroll { overflow:auto; }
+.bpr-workspace .kpi-table { width:100%; min-width:610px; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.bpr-workspace .kpi-table th, .bpr-workspace .kpi-table td { padding:9px; border-bottom:1px solid #dce7f1; text-align:right; }
+.bpr-workspace .kpi-table th:first-child, .bpr-workspace .kpi-table td:first-child { text-align:left; }
+.bpr-workspace .kpi-table thead { background:#f0f5fa; color:#224f7b; }
+.bpr-workspace .kpi-table a, .bpr-workspace .kpi-pagination a { color:#1a5083; text-decoration:underline; }
+.bpr-workspace .kpi-table small { display:block; color:#425d79; }
+.bpr-workspace .kpi-pagination { display:flex; gap:12px; align-items:center; }
+.bpr-workspace .kpi-chart-row { padding:10px 0 2px; }
+.bpr-workspace .kpi-chart-row small, .bpr-workspace .kpi-chart-row .kpi-bars { margin-top:4px; }
 .bpr-workspace .kpi-details summary span { margin-inline-start:6px; color:#425d79; font-size:.86rem; }
 .bpr-workspace .kpi-detail-body { padding:10px 13px 13px; border-top:1px solid #e4edf5; }
 .bpr-workspace .kpi-detail-body > form { margin-top:9px; }
