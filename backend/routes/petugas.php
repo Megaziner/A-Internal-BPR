@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\{FaceController, InventoryController, MobileController, OfficerOnly, OfficerPortal, OfficerWebData};
+use App\Http\{FaceController, InventoryController, MobileController, OfficerOnly, OfficerPhotoAddress, OfficerPortal, OfficerWebData};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('petugas')->name('petugas.')->group(function () {
@@ -14,6 +14,7 @@ Route::prefix('petugas')->name('petugas.')->group(function () {
             Route::get('profil', [MobileController::class, 'me']);
             Route::get('hari', [MobileController::class, 'home']);
             Route::get('istirahat', [MobileController::class, 'history']);
+            Route::post('alamat-foto', OfficerPhotoAddress::class)->name('camera.address');
             Route::get('jam', [MobileController::class, 'fieldClock']);
             Route::get('formulir', [MobileController::class, 'types']);
             Route::get('formulir/{type}', [OfficerWebData::class, 'form'])->whereUlid('type');

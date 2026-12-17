@@ -14,6 +14,92 @@
     const coords = p => `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} · ±${Math.round(p.coords.accuracy)} m`;
     const fresh = p => p && Math.abs(Date.now() - p.timestamp) <= 25000 && p.coords.accuracy > 0;
 
+    function timestamp(date) {
+        return dateFormat.format(date) + ' ' + timeFormat.format(date).replaceAll(':', '.') + ' WITA';
+    }
+
+    function dms(value, positive, negative) {
+        const millis = Math.round(Math.abs(value) * 3600000);
+        const degrees = Math.floor(millis / 3600000);
+        const minutes = String(Math.floor(millis / 60000) % 60).padStart(2, '0');
+        const seconds = ((millis % 60000) / 1000).toFixed(3).padStart(6, '0').replace('.', ',');
+        return `${degrees}°${minutes}′${seconds}″${value < 0 ? negative : positive}`;
+    }
+
+    async function reverseAddress(position) {
+        const endpoint = document.querySelector('#phone')?.dataset.cameraAddress;
+        if (!position || !endpoint) return {lines: []};
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2800);
+        try {
+            const {latitude, longitude} = position.coords;
+            const csrf = document.querySelector('meta[name="csrf-token"]').content;
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                redirect: 'error',
+                headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf},
+                body: JSON.stringify({lat: latitude, lon: longitude}),
+                signal: controller.signal,
+            });
+            if (!response.ok) return {lines: []};
+            const data = await response.json();
+            const lines = Array.isArray(data?.lines)
+                ? data.lines.filter(line => typeof line === 'string').slice(0, 4)
+                : [];
+            const geoapify = lines.length > 0 && data.provider === 'geoapify';
+            const attribution = geoapify && typeof data.attribution === 'string' && !/openstreetmap/i.test(data.attribution)
+                ? data.attribution : '';
+            return {lines, geoapify, attribution};
+        } catch (_) {
+            return {lines: []};
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    function stampPhoto(ctx, canvas, lines) {
+        const shorterSide = Math.min(canvas.width, canvas.height);
+        const padding = Math.max(6, Math.min(24, shorterSide * .022));
+        const fontSize = Math.max(10, Math.min(38, shorterSide * .030));
+        const lineHeight = fontSize * 1.18;
+        const maxWidth = canvas.width - padding * 2;
+        const right = canvas.width - padding;
+        const wrapped = [];
+
+        ctx.font = `${fontSize}px Inter, sans-serif`;
+        for (const line of lines) {
+            let row = '';
+            for (const word of line.split(' ')) {
+                const next = row ? row + ' ' + word : word;
+                if (row && ctx.measureText(next).width > maxWidth) {
+                    wrapped.push(row);
+                    row = word;
+                } else row = next;
+            }
+            if (row) wrapped.push(row);
+        }
+
+        const visible = wrapped.length > 12
+            ? [...wrapped.slice(0, 10), ...wrapped.slice(-2)]
+            : wrapped;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(0, 0, 0, .87)';
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 1;
+        visible.forEach((line, index) => {
+            const y = canvas.height - padding - lineHeight * (visible.length - index - 1);
+            ctx.fillText(line, right, y, maxWidth);
+        });
+    }
+
+    function measurement(value, unit) {
+        return Number.isFinite(value) ? value.toFixed(1).replace('.', ',') + ' ' + unit : '—';
+    }
+
     async function captureFrame(video, position, offset, faceRequired) {
         const now = new Date();
         const date = new Date(+now + (offset ?? 0));
@@ -27,20 +113,33 @@
         const ctx = canvas.getContext('2d');
         ctx.drawImage(video, (video.videoWidth - cropWidth) / 2, (video.videoHeight - cropHeight) / 2,
             cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
-        const face = faceRequired ? await jpg(canvas, .86) : null;
-        const stamp = offset === null ? [labelTime(date)] : ['Network: ' + labelTime(date), 'Local: ' + labelTime(now)];
-        stamp.push(position ? coords(position) : 'Lokasi belum tersedia');
-        const font = Math.max(12, Math.round(canvas.width / 37));
-        const height = font * 1.3;
-        const left = font;
-        const right = canvas.width - font;
-        const top = canvas.height - height * (stamp.length + .7);
-        ctx.font = font + 'px sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#071728B8';
-        ctx.fillRect(0, top, canvas.width, canvas.height - top);
-        ctx.fillStyle = '#fff';
-        stamp.forEach((line, index) => ctx.fillText(line, right, top + height * (index + 1), right - left));
+        const [face, address] = await Promise.all([
+            faceRequired ? jpg(canvas, .86) : null,
+            reverseAddress(position),
+        ]);
+        const fix = position?.coords;
+        const elevation = fix?.altitude;
+        const speed = Number.isFinite(fix?.speed) && fix.speed >= 0 ? fix.speed * 3.6 : null;
+        stampPhoto(ctx, canvas, [
+            'Network: ' + (offset === null ? 'Belum tersinkron' : timestamp(date)),
+            'Local: ' + timestamp(now),
+            fix ? dms(fix.latitude, 'N', 'S') + ' ' + dms(fix.longitude, 'E', 'W') : 'Lokasi belum tersedia',
+            ...address.lines,
+            'Altitude: ' + measurement(elevation, 'm'),
+            'Speed: ' + measurement(speed, 'km/jam'),
+        ]);
+        if (address.geoapify) {
+            const inset = Math.max(8, canvas.width * .022);
+            const size = Math.max(10, Math.min(24, canvas.width * .022));
+            ctx.font = `${size}px Inter, sans-serif`;
+            ctx.textBaseline = 'top';
+            const maxWidth = canvas.width - inset * 2;
+            const top = inset + size * 3;
+            ctx.fillText('Geoapify · © OpenStreetMap contributors', canvas.width - inset, top, maxWidth);
+            if (address.attribution) {
+                ctx.fillText(address.attribution, canvas.width - inset, top + size * 1.2, maxWidth);
+            }
+        }
         let blob = await jpg(canvas, .85);
         if (blob.size > 1500 * 1024) blob = await jpg(canvas, .65);
         if (blob.size > 1500 * 1024) throw new Error('Ukuran foto terlalu besar. Ambil foto ulang.');
@@ -49,7 +148,7 @@
             lat: position.coords.latitude, lon: position.coords.longitude,
             accuracy: position.coords.accuracy, fix_at: new Date(position.timestamp + (offset ?? 0)).toISOString(),
         });
-        return {blob, face, meta};
+        return {blob, face, meta, address};
     }
 
     let back;
@@ -84,6 +183,11 @@
                     </div>
                     <div class="camera-controls">
                         <p class="camera-help" data-help role="status"></p>
+                        <p class="camera-help" data-address-credit hidden>
+                            Alamat oleh <a style="color: inherit" href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a>
+                            · <a style="color: inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                            <span data-address-source></span>
+                        </p>
                         <div class="shutter-control">
                             <button class="shutter" type="button" aria-label="Ambil foto" data-take disabled><span>${icon('camera', 23)}</span></button>
                             <span>Ambil foto</span>
@@ -106,6 +210,7 @@
             const accept = find('[data-use]');
             const exit = find('[data-close]');
             const hint = find('[data-help]');
+            const credit = find('[data-address-credit]');
             const cameraTitle = attendance ? 'Foto istirahat' : 'Kamera kegiatan';
             find('[data-caption]').textContent = label;
             let active = true;
@@ -178,6 +283,7 @@
                 title.textContent = cameraTitle;
                 video.hidden = false;
                 photo.hidden = true;
+                credit.hidden = true;
                 find('[data-guides]').hidden = false;
                 find('[data-live]').hidden = false;
                 find('.camera-buttons').hidden = true;
@@ -241,6 +347,7 @@
                     return;
                 }
                 take.disabled = true;
+                message('Menyiapkan foto…');
                 try {
                     result = await captureFrame(video, fix, offset, faceRequired);
                     if (!active) return;
@@ -249,6 +356,9 @@
                     objectUrl = URL.createObjectURL(result.blob);
                     photo.src = objectUrl;
                     photo.hidden = false;
+                    credit.hidden = !result.address.geoapify;
+                    find('[data-address-source]').textContent = result.address.attribution
+                        ? ' · ' + result.address.attribution : '';
                     video.hidden = true;
                     find('[data-guides]').hidden = true;
                     find('[data-live]').hidden = true;
