@@ -47,6 +47,52 @@
 .bpr-workspace .kpi-pagination { display:flex; gap:12px; align-items:center; }
 .bpr-workspace .kpi-chart-row { padding:10px 0 2px; }
 .bpr-workspace .kpi-chart-row small, .bpr-workspace .kpi-chart-row .kpi-bars { margin-top:4px; }
+.bpr-workspace [data-kpi-editor] [hidden] { display:none !important; }
+.bpr-workspace .kpi-actions { display:flex; align-items:center; gap:9px 13px; flex-wrap:wrap; }
+.bpr-workspace .kpi-management th, .bpr-workspace .kpi-management td { text-align:left; vertical-align:middle; }
+.bpr-workspace .kpi-management td:last-child { width:34%; }
+.bpr-workspace .kpi-management a, .bpr-workspace .kpi-management button {
+    color:#225380; text-decoration:underline; text-underline-offset:2px; min-height:32px; display:inline-flex; align-items:center;
+}
+.bpr-workspace .kpi-management button { padding:0; background:none; border:0; cursor:pointer; }
+.bpr-workspace .kpi-management .kpi-delete, .bpr-workspace .kpi-warning { color:#962735; }
+.bpr-workspace .kpi-danger { background:#952b36; border-color:#952b36; color:white; }
+.bpr-workspace .kpi-status.is-active { color:#135949; background:#d9eee6; }
+.bpr-workspace .kpi-status.is-muted { color:#475d73; background:#edf2f6; }
+.bpr-workspace .kpi-editor { display:grid; gap:13px; max-width:900px; }
+.bpr-workspace .kpi-editor .kpi-fields { margin-bottom:0; }
+.bpr-workspace .kpi-check { display:flex; align-items:center; gap:8px; min-height:36px; }
+.bpr-workspace .kpi-check input[type=checkbox] { flex:none; width:17px; height:17px; accent-color:#23619b; }
+.bpr-workspace .kpi-component-field { border:1px solid #cbdceb; border-radius:9px; padding:8px 12px; }
+.bpr-workspace .kpi-component-field legend { padding:0 6px; font-weight:650; }
+.bpr-workspace .kpi-editor .kpi-rule-preview { background:#edf6fd; border:1px solid #cde1f1; border-radius:8px; padding:9px 10px; }
+.bpr-workspace .kpi-summary { grid-template-columns:repeat(auto-fit, minmax(min(100%,205px),1fr)); }
+.bpr-workspace .kpi-summary .kpi-card { padding:14px; }
+.bpr-workspace .kpi-hero-value { margin:8px 0; color:#12385d; font-size:clamp(1.2rem,2vw,1.57rem); font-weight:760; letter-spacing:-.035em; }
+.bpr-workspace .kpi-hero-value span { font-size:.79rem; font-weight:650; letter-spacing:normal; }
+.bpr-workspace .kpi-chart-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.bpr-workspace .kpi-chart-card { min-width:0; border:1px solid #d7e5f1; background:#fbfdff; border-radius:11px; padding:12px; }
+.bpr-workspace .kpi-chart-card h3 { margin-bottom:5px; color:#153c61; }
+.bpr-workspace .kpi-chart-filter { flex:0 1 540px; }
+.bpr-workspace .kpi-bar-chart { max-height:350px; overflow-y:auto; padding-right:4px; }
+.bpr-workspace .kpi-chart-row > a { color:#225380; font-weight:650; }
+.bpr-workspace .kpi-chart-row small { display:block; color:#425d79; overflow-wrap:anywhere; }
+.bpr-workspace .kpi-chart-row + .kpi-chart-row { border-top:1px solid #e1eaf2; }
+.bpr-workspace .kpi-legend { display:flex; flex-wrap:wrap; gap:12px; color:#425d79; font-size:.8rem; }
+.bpr-workspace .kpi-legend span { display:inline-flex; gap:6px; align-items:center; }
+.bpr-workspace .kpi-legend span::before { content:""; display:inline-block; width:11px; height:9px; border-radius:2px; background:#7096bc; }
+.bpr-workspace .kpi-legend span:last-child::before { background:#278473; }
+.bpr-workspace .kpi-trend { margin:7px 0; }
+.bpr-workspace .kpi-trend canvas { display:block; width:100%; height:235px; }
+.bpr-workspace .kpi-axis-legend { font-size:.77rem; }
+.bpr-workspace .kpi-chart-data { margin-top:10px; }
+.bpr-workspace .kpi-chart-data summary { cursor:pointer; color:#225380; }
+.bpr-workspace .kpi-chart-data .kpi-table { min-width:0; }
+.bpr-workspace .kpi-officers td { min-width:140px; }
+@media(max-width:1020px) {
+    .bpr-workspace .kpi-chart-grid { grid-template-columns:minmax(0,1fr); }
+    .bpr-workspace .kpi-chart-filter { flex:1 1 100%; }
+}
 .bpr-workspace .kpi-details summary span { margin-inline-start:6px; color:#425d79; font-size:.86rem; }
 .bpr-workspace .kpi-detail-body { padding:10px 13px 13px; border-top:1px solid #e4edf5; }
 .bpr-workspace .kpi-detail-body > form { margin-top:9px; }

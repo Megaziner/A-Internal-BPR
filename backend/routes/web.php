@@ -1,6 +1,6 @@
 <?php
 use App\Http\DeskController as D;
-use App\Http\{AttendanceDesk,AtkReportController,BreakPhotoController,FaceController,InventoryController,KpiController};
+use App\Http\{AttendanceDesk,AtkReportController,BreakPhotoController,FaceController,InventoryController,KpiController,KpiManageController};
 use Illuminate\Support\Facades\Route;
 Route::redirect('/','/panel');
 require __DIR__.'/petugas.php';
@@ -23,6 +23,10 @@ Route::middleware(['auth:web','auth.session'])->prefix('operasi')->group(functio
     Route::post('kpi/indikator/{id}/target', [KpiController::class, 'targets'])->whereNumber('id');
     Route::post('kpi/periode/{id}/impor', [KpiController::class, 'import'])->whereNumber('id')->name('kpi.import');
     Route::get('kpi/format/{kind}', [KpiController::class, 'template'])->name('kpi.template');
+    Route::post('kpi/kelola/{key}/status', [KpiManageController::class, 'state'])->whereUlid('key')->name('kpi.manage.state');
+    Route::post('kpi/kelola/{key}/target', [KpiManageController::class, 'targets'])->whereUlid('key')->name('kpi.manage.targets');
+    Route::post('kpi/kelola/{key}/impor', [KpiManageController::class, 'import'])->whereUlid('key')->name('kpi.manage.import');
+    Route::post('kpi/kelola/{key?}', [KpiManageController::class, 'save'])->whereUlid('key')->name('kpi.manage.save');
     Route::post('tim',[D::class,'team']);
     Route::post('akun/{id}/password',[D::class,'resetPassword']);
     Route::post('akun',[D::class,'account']);Route::post('token/{id}',[D::class,'revoke']);

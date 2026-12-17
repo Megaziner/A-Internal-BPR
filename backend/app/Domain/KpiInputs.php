@@ -23,7 +23,7 @@ final class KpiInputs
         'balance' => ['label' => 'Baki debet', 'header' => ['tanggal', 'username_petugas', 'nominal']],
     ];
 
-    public const METHODS = ['customers' => 'customer', 'disbursement' => 'loan', 'loan_count' => 'loan'];
+    public const METHODS = ['customers' => 'customer', 'disbursement' => 'loan', 'loan_count' => 'loan', 'balance' => 'balance'];
 
     private const MAX_ROWS = 2500;
 

@@ -40,9 +40,11 @@ final class KpiController
             if (in_array($preset, ['funding', 'pdm'], true)) {
                 $type = FundingKpi::activity($team, $request->user()->id);
                 foreach (FundingKpi::PRODUCTS as $product) {
+                    $identity = ['period_id' => $period->id, 'label' => $product];
+                    $metricKey = DB::table('kpi_metrics')->where($identity)->value('metric_key') ?? Access::id();
                     DB::table('kpi_metrics')->updateOrInsert(
-                        ['period_id' => $period->id, 'label' => $product],
-                        ['activity_type_id' => $type, 'method' => 'funding', 'unit' => 'Rp', 'choice_value' => $product,
+                        $identity,
+                        ['metric_key' => $metricKey, 'activity_type_id' => $type, 'method' => 'funding', 'unit' => 'Rp', 'choice_value' => $product,
                             'choice_key' => 'produk', 'number_key' => 'nominal_dana', 'enabled' => true],
                     );
                 }
@@ -75,7 +77,7 @@ final class KpiController
             $name = $label.' (impor '.$suffix.')';
         }
         DB::table('kpi_metrics')->insert([
-            'period_id' => $period->id, 'activity_type_id' => null, 'label' => $name, 'unit' => $unit, 'method' => $method,
+            'period_id' => $period->id, 'metric_key' => Access::id(), 'activity_type_id' => null, 'label' => $name, 'unit' => $unit, 'method' => $method,
         ]);
     }
 
@@ -96,7 +98,7 @@ final class KpiController
             $key = ['period_id' => $period->id, 'label' => $label];
             if (!DB::table('kpi_metrics')->where($key)->exists()) {
                 DB::table('kpi_metrics')->insert($key + [
-                    'activity_type_id' => $type->id, 'unit' => $unit, 'method' => $method,
+                    'metric_key' => Access::id(), 'activity_type_id' => $type->id, 'unit' => $unit, 'method' => $method,
                     'number_key' => $number, 'choice_key' => 'jenis', 'choice_value' => 'Survei',
                 ]);
             }
@@ -159,7 +161,7 @@ final class KpiController
                 throw ValidationException::withMessages(['label' => 'Nama indikator sudah dipakai pada periode ini.']);
             }
             $metric = DB::table('kpi_metrics')->insertGetId([
-                'period_id' => $period->id, 'activity_type_id' => $data['activity_type_id'],
+                'period_id' => $period->id, 'metric_key' => Access::id(), 'activity_type_id' => $data['activity_type_id'],
                 'label' => $data['label'], 'unit' => $data['unit'], 'method' => $data['method'],
                 'number_key' => $key, 'choice_key' => $choiceKey ?: null, 'choice_value' => $choiceValue,
             ]);

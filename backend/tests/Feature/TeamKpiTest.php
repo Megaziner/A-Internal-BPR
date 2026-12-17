@@ -31,7 +31,7 @@ final class TeamKpiTest extends TestCase
         $settings = '/panel/ringkasan?tab=pengaturan-kpi&team_id='.$team.'&month=2026-12';
 
         $this->actingAs($admin, 'web')->get($page)->assertOk()->assertSee('KPI belum aktif');
-        $this->get($settings)->assertOk()->assertSee('Tambahkan paket Funding');
+        $this->get($settings)->assertOk()->assertSee('Tambah indikator')->assertDontSee('Tambahkan paket Funding');
         $this->post('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2026-12', 'enabled' => '1', 'preset' => 'funding'])
             ->assertRedirect($settings);
         $this->get($settings)->assertOk()->assertSee('Indikator dan target')->assertSee('Dana Masuk Funding (KPI)');

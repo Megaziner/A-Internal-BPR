@@ -1,6 +1,6 @@
 <?php
 namespace App\Filament\Pages;
-use App\Domain\{Access,AttendanceMatrix,AttendanceReports,Inventory,Reports,Shift,TeamKpi};
+use App\Domain\{Access,AttendanceMatrix,AttendanceReports,Inventory,KpiPlan,Reports,Shift,TeamKpi};
 use App\Http\Input;
 use App\Models\User;
 use Filament\Pages\Page;
@@ -230,8 +230,9 @@ class Workspace extends Page {
             $team = $teams->firstWhere('id', $filters['team_id']);
             abort_unless($team, 404);
         } else {
-            $active = DB::table('kpi_periods')->where(['month' => $kpiMonth.'-01', 'enabled' => true])
-                ->whereIn('team_id', $teams->pluck('id'))->orderBy('team_id')->value('team_id');
+            $active = DB::table('kpi_periods')->where('month', '<=', $kpiMonth.'-01')
+                ->whereIn('team_id', $teams->pluck('id'))->orderByDesc('month')->get()
+                ->unique('team_id')->firstWhere('enabled', true)?->team_id;
             $team = $teams->firstWhere('id', $active) ?? $teams->first();
         }
         $data = compact('kpiMonth', 'team');
@@ -240,34 +241,44 @@ class Workspace extends Page {
         }
 
         $kpi = app(TeamKpi::class);
+        $plans = app(KpiPlan::class);
+        $members = $kpi->roster($team->id, $kpiMonth);
         if (!$settings) {
             $sourceFilter = $request->validate([
-                'metric' => 'nullable|regex:/^(dpk|[0-9]+)$/D', 'officer' => 'nullable|integer|min:1',
+                'metric' => ['nullable', 'regex:/^(dpk|[0-9]+)$/D'], 'officer' => 'nullable|integer|min:1',
+                'chart' => ['nullable', 'regex:/^(dpk|[0-9]+)$/D'], 'person' => 'nullable|integer|min:1',
                 'source_page' => 'nullable|integer|min:1|max:100000',
             ]);
+            $person = isset($sourceFilter['person']) && $members->contains('id', $sourceFilter['person']) ? (int) $sourceFilter['person'] : null;
             $source = isset($sourceFilter['metric']) ? $kpi->sources(
                 $viewer, $team->id, $kpiMonth, (string) $sourceFilter['metric'],
-                isset($sourceFilter['officer']) ? (int) $sourceFilter['officer'] : null,
+                isset($sourceFilter['officer']) ? (int) $sourceFilter['officer'] : $person,
                 (int) ($sourceFilter['source_page'] ?? 1),
             ) : null;
-            return $data + ['source' => $source, 'scoreboard' => $kpi->summary($viewer, $team->id, $kpiMonth)];
+            $scoreboard = $kpi->summary($viewer, $team->id, $kpiMonth, $person);
+            $chart = collect($scoreboard['metrics'])->firstWhere('id', $sourceFilter['chart'] ?? '')
+                ?? $scoreboard['rank_metric'] ?? null;
+            $points = $chart ? $kpi->trend($viewer, $team->id, $kpiMonth, (string) $chart['id'], $person) : [];
+            return $data + compact('source', 'scoreboard', 'chart', 'points', 'members', 'person');
         }
 
-        $period = $kpi->period($team->id, $kpiMonth);
-        $metrics = $period ? $kpi->metrics($period->id)->orderBy('id')->get() : collect();
-        $members = $period ? $kpi->roster($team->id, $kpiMonth) : collect();
-        $targets = DB::table('kpi_targets')->whereIn('metric_id', $metrics->pluck('id'))
-            ->whereIn('user_id', $members->pluck('id'))->get()->groupBy('metric_id')
-            ->map(fn ($rows) => $rows->pluck('amount', 'user_id'));
-        $matchingForms = DB::table('forms as f')->join('activity_types as t', 't.id', '=', 'f.type_id')
-            ->where(['t.team_id' => $team->id, 'f.state' => 'published'])
-            ->orderByDesc('f.version')->get(['t.id', 't.label', 'f.fields'])
-            ->unique('id')->sortBy('label')->map(function (object $type) {
-                $type->fields = json_decode($type->fields, true);
-                return $type;
-            })->keyBy('id');
+        $selection = $request->validate([
+            'mode' => 'nullable|in:add,edit,target,import,archive,remove',
+            'key' => 'nullable|ulid',
+        ]);
+        $mode = $selection['mode'] ?? null;
+        $period = $plans->effective($team->id, $kpiMonth);
+        $metrics = $plans->rules($period);
+        $focus = isset($selection['key']) ? $metrics->firstWhere('metric_key', $selection['key']) : null;
+        abort_if(in_array($mode, ['edit', 'target', 'import', 'remove'], true) && (!$focus || $focus->retired), 404);
+        $targets = $mode === 'target' && $period?->month === $kpiMonth.'-01'
+            ? DB::table('kpi_targets')->where('metric_id', $focus->id)->whereIn('user_id', $members->pluck('id'))->pluck('amount', 'user_id')
+            : collect();
+        $matchingForms = $plans->forms($team->id);
+        $mappingFlags = $metrics->mapWithKeys(fn ($metric) => [$metric->id => $plans->mappingValid($matchingForms, $metric)]);
+        $activeIds = $period?->enabled ? $plans->active($metrics)->pluck('id') : collect();
 
-        return $data + compact('period', 'metrics', 'members', 'targets', 'matchingForms');
+        return $data + compact('period', 'metrics', 'members', 'targets', 'matchingForms', 'mode', 'focus', 'mappingFlags', 'activeIds');
     }
 
     private function administrationData(Request $request,array $data): array {
