@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 final class TeamKpi
 {
+    private const SAVINGS_PRODUCTS = ['TAUMAN', 'SIMPEL', 'TAMASKOT'];
+    private const OTHER_SAVINGS_PRODUCT = 'Produk lain / belum terklasifikasi';
+
     public function __construct(private KpiPlan $plans, private KpiInputs $inputs, private KpiTargets $targets)
     {
     }
@@ -217,12 +220,22 @@ final class TeamKpi
         $people = $this->scopedPeople($viewer, $team, $month, $officer)->pluck('name', 'id');
         [$metric, $selected] = $this->selection($team, $month, $metricId);
         [$from, $to] = $this->dates($month);
-        $entries = collect($this->entries($team, $from, $to, $people, $selected))->sortByDesc('date')->values();
+        $showSavings = $metric->method === 'sum' && $metric->activity_type_id !== null
+            && $metric->choice_key === null && KpiPlan::unitKey($metric->unit) === 'Rp'
+            && mb_strtolower(trim($metric->label)) === 'tabungan';
+        $entries = collect($this->entries($team, $from, $to, $people, $selected, splitSavings: $showSavings))
+            ->sortByDesc('date')->values();
+        $savings = null;
+        if ($showSavings) {
+            $totals = $entries->groupBy('product')->map(fn (Collection $group) => round($group->sum('amount'), 2));
+            $savings = array_replace(array_fill_keys(self::SAVINGS_PRODUCTS, 0), $totals->all());
+        }
+
         $perPage = 25;
         $rows = (new LengthAwarePaginator($entries->forPage($page, $perPage), $entries->count(), $perPage, $page, [
             'path' => LengthAwarePaginator::resolveCurrentPath(), 'pageName' => 'source_page',
         ]))->withQueryString();
-        return compact('metric', 'rows');
+        return compact('metric', 'rows', 'savings');
     }
 
     public function trend(User $viewer, int $team, string $month, string $metricId, ?int $officer): array
@@ -272,7 +285,8 @@ final class TeamKpi
             ? $catalogue->where('retired', false)->whereIn('metric_key', KpiPlan::components($metric)) : collect([$metric])];
     }
 
-    private function entries(int $team, string $from, string $to, Collection $people, Collection $selected, bool $snapshots = false): iterable
+    private function entries(int $team, string $from, string $to, Collection $people, Collection $selected,
+        bool $snapshots = false, bool $splitSavings = false): iterable
     {
         $imports = $selected->whereIn('method', array_keys(KpiInputs::METHODS))->groupBy(fn ($rule) => KpiInputs::METHODS[$rule->method]);
         foreach ($imports as $kind => $metrics) {
@@ -295,8 +309,15 @@ final class TeamKpi
             $payload = json_decode($report->payload, true) ?? [];
             $amount = $byType[$report->type_id]->sum(fn ($rule) => $this->contribution($rule, $payload));
             if ($amount != 0) {
-                yield ['date' => $report->work_date, 'name' => $people[$report->user_id], 'reference' => $report->label,
+                $entry = ['date' => $report->work_date, 'name' => $people[$report->user_id], 'reference' => $report->label,
                     'amount' => $amount, 'report' => $report->id];
+                if ($splitSavings) {
+                    $product = $payload['jenis_produk'] ?? null;
+                    $product = is_string($product) ? mb_strtoupper(trim($product)) : '';
+                    $entry['product'] = in_array($product, self::SAVINGS_PRODUCTS, true)
+                        ? $product : self::OTHER_SAVINGS_PRODUCT;
+                }
+                yield $entry;
             }
         }
     }
