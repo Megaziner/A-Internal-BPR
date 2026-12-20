@@ -1,0 +1,458 @@
+{
+    "version": 1,
+    "teams": [
+        {
+            "id": 1,
+            "name": "PKB"
+        },
+        {
+            "id": 2,
+            "name": "Kredit"
+        },
+        {
+            "id": 3,
+            "name": "PDM"
+        }
+    ],
+    "activity_types": [
+        {
+            "id": "01M9CDCBJVK28DP7T0G77ZA87V",
+            "team_id": 1,
+            "label": "Kunjungan pembayaran",
+            "archived_at": "2026-12-18 01:45:50"
+        },
+        {
+            "id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "team_id": 2,
+            "label": "Kegiatan kredit",
+            "archived_at": null
+        },
+        {
+            "id": "01M9CDCBKK1NH3649FYSF40RBB",
+            "team_id": 3,
+            "label": "Tabungan Simple dan Penabung Besar",
+            "archived_at": "2026-12-18 01:15:42"
+        },
+        {
+            "id": "01M9CDCBKNZEEV78E6EW1JF6JB",
+            "team_id": 3,
+            "label": "Tabungan Tauman",
+            "archived_at": "2026-12-18 01:09:31"
+        },
+        {
+            "id": "01M9ZD1QCW870PCC757CYK6Y6E",
+            "team_id": 2,
+            "label": "Dana Masuk Funding (KPI)",
+            "archived_at": "2026-12-17 02:32:46"
+        },
+        {
+            "id": "01MA0Y5AGETWTR4S14RQD9Y403",
+            "team_id": 3,
+            "label": "Deposito",
+            "archived_at": null
+        },
+        {
+            "id": "01MA17NWGZEY5QY8X9F9DHSTGQ",
+            "team_id": 2,
+            "label": "Realisasi Kredit",
+            "archived_at": null
+        },
+        {
+            "id": "01MA3B5VBWCJFE2B3040HYAQEW",
+            "team_id": 3,
+            "label": "TABUNGAN",
+            "archived_at": null
+        }
+    ],
+    "forms": [
+        {
+            "id": "01M9CDCBKET2TSAQ5SZQXG24CV",
+            "type_id": "01M9CDCBJVK28DP7T0G77ZA87V",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"key\":\"mulai\",\"label\":\"Waktu mulai\",\"type\":\"time\",\"required\":true},{\"key\":\"selesai\",\"label\":\"Waktu selesai\",\"type\":\"time\",\"required\":true},{\"key\":\"referensi\",\"label\":\"Referensi nasabah\",\"type\":\"text\",\"required\":false},{\"key\":\"pembayaran\",\"label\":\"Keterangan pembayaran\",\"type\":\"choice\",\"required\":true,\"options\":[\"Bayar\",\"Tidak Bayar\",\"Lainnya\"]},{\"key\":\"catatan\",\"label\":\"Catatan pembayaran\",\"type\":\"text\",\"required\":true},{\"key\":\"tindak_lanjut\",\"label\":\"Tindak lanjut\",\"type\":\"text\",\"required\":false},{\"key\":\"bukti\",\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"required\":true}]",
+            "published_at": "2026-12-09 03:26:01"
+        },
+        {
+            "id": "01M9CDCBKJA8DPFTQ404H748FG",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"key\":\"mulai\",\"label\":\"Waktu mulai\",\"type\":\"time\",\"required\":true},{\"key\":\"selesai\",\"label\":\"Waktu selesai\",\"type\":\"time\",\"required\":true},{\"key\":\"jenis\",\"label\":\"Kegiatan\",\"type\":\"choice\",\"required\":true,\"options\":[\"Survei\",\"Analisis\",\"Prospek\",\"Lainnya\"]},{\"key\":\"debitur\",\"label\":\"Jumlah debitur\",\"type\":\"number\",\"required\":true},{\"key\":\"nasabah_survei\",\"label\":\"Nasabah survei\",\"type\":\"text\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\"},{\"key\":\"nasabah_analisis\",\"label\":\"Nasabah analisis\",\"type\":\"text\",\"required\":true,\"when\":\"jenis\",\"value\":\"Analisis\"},{\"key\":\"nasabah_prospek\",\"label\":\"Nasabah prospek\",\"type\":\"text\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\"},{\"key\":\"lainnya\",\"label\":\"Keterangan lainnya\",\"type\":\"text\",\"required\":true,\"when\":\"jenis\",\"value\":\"Lainnya\"},{\"key\":\"bukti\",\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"required\":true}]",
+            "published_at": "2026-12-09 03:26:01"
+        },
+        {
+            "id": "01M9CDCBKM3MY03HY3R50Y9T8S",
+            "type_id": "01M9CDCBKK1NH3649FYSF40RBB",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"key\":\"mulai\",\"label\":\"Waktu mulai\",\"type\":\"time\",\"required\":true},{\"key\":\"selesai\",\"label\":\"Waktu selesai\",\"type\":\"time\",\"required\":true},{\"key\":\"jenis\",\"label\":\"Kegiatan\",\"type\":\"choice\",\"required\":true,\"options\":[\"Mengambil tabungan\",\"Mengantar penarikan\",\"Prospek penabung besar\",\"Lainnya\"]},{\"key\":\"catatan\",\"label\":\"Catatan\",\"type\":\"text\",\"required\":false},{\"key\":\"bukti\",\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"required\":true}]",
+            "published_at": "2026-12-09 03:26:01"
+        },
+        {
+            "id": "01M9CDCBKPRECG2XVWGEAE7T24",
+            "type_id": "01M9CDCBKNZEEV78E6EW1JF6JB",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"key\":\"mulai\",\"label\":\"Waktu mulai\",\"type\":\"time\",\"required\":true},{\"key\":\"selesai\",\"label\":\"Waktu selesai\",\"type\":\"time\",\"required\":true},{\"key\":\"catatan\",\"label\":\"Catatan kegiatan\",\"type\":\"text\",\"required\":false},{\"key\":\"bukti\",\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"required\":true}]",
+            "published_at": "2026-12-09 03:26:01"
+        },
+        {
+            "id": "01M9FG4ATX6WZC36Y7HHAR9NE4",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 2,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Lainnyaa\"]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"required\":true,\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-10 08:11:47"
+        },
+        {
+            "id": "01M9FG7VART0QM9FNQ7FKHKHXF",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 3,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Lainnyaa\"]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Nasabah\",\"type\":\"text\",\"key\":\"nama_nasabah\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-10 08:13:42"
+        },
+        {
+            "id": "01M9FG81TTR288F1ZSKQXKP6XH",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 4,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Lainnyaa\"]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Nasabah\",\"type\":\"text\",\"key\":\"nama_nasabah\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-10 08:13:49"
+        },
+        {
+            "id": "01M9ZD1QD34Q23KBBRKDHHWKW0",
+            "type_id": "01M9ZD1QCW870PCC757CYK6Y6E",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"key\":\"mulai\",\"label\":\"Waktu mulai kegiatan\",\"type\":\"time\",\"required\":true},{\"key\":\"selesai\",\"label\":\"Waktu selesai kegiatan\",\"type\":\"time\",\"required\":true},{\"key\":\"produk\",\"label\":\"Produk\",\"type\":\"choice\",\"required\":true,\"options\":[\"Tabungan\",\"Deposito\"]},{\"key\":\"sumber_dana\",\"label\":\"Sumber dana\",\"type\":\"choice\",\"required\":true,\"options\":[\"Dana masuk dari luar bank\",\"Tambahan dana saat perpanjangan deposito\",\"Pemindahan dana internal\",\"Perpanjangan deposito tanpa tambahan dana\"]},{\"key\":\"nominal_dana\",\"label\":\"Nominal dana masuk atau tambahan (Rp)\",\"type\":\"number\",\"required\":false},{\"key\":\"catatan\",\"label\":\"Catatan\",\"type\":\"text\",\"required\":false},{\"key\":\"bukti\",\"label\":\"Foto kegiatan\",\"type\":\"evidence\",\"required\":false}]",
+            "published_at": "2026-12-16 12:25:47"
+        },
+        {
+            "id": "01MA0XHDZCFM1FF6FXDKDRQTV5",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 5,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Realisasi\",\"Lainnyaa\"]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Nasabah\",\"type\":\"text\",\"key\":\"nama_nasabah\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-17 02:33:13"
+        },
+        {
+            "id": "01MA0XM9TMTW9PW95DH2Z9VF7S",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 6,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Realisasi\",\"Lainnyaa\"]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Nasabah\",\"type\":\"text\",\"key\":\"nama_nasabah\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Jumlah Realisasi\",\"type\":\"number\",\"key\":\"jumlah_realisasi\",\"required\":true,\"when\":\"jenis\",\"value\":\"Realisasi\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-17 02:34:47"
+        },
+        {
+            "id": "01MA0Y8HX86SMN4KJ9K12YSXDP",
+            "type_id": "01MA0Y5AGETWTR4S14RQD9Y403",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Jumlah Nasabah Deposito\",\"type\":\"number\",\"key\":\"jumlah_nasabah_deposito\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Realisasi Deposito\",\"type\":\"number\",\"key\":\"realisasi_deposito\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-17 02:45:51"
+        },
+        {
+            "id": "01MA17S3YZSR0C81QB8TKN3C24",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 7,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Lainnyaa\"]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Nasabah\",\"type\":\"text\",\"key\":\"nama_nasabah\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-17 05:32:11"
+        },
+        {
+            "id": "01MA17TJNC825E9DPZ9G0Z01NP",
+            "type_id": "01MA17NWGZEY5QY8X9F9DHSTGQ",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Jumlah Realisasi\",\"type\":\"number\",\"key\":\"jumlah_realisasi_2\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Jumlah Realisasi\",\"type\":\"number\",\"key\":\"jumlah_realisasi\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-17 05:32:58"
+        },
+        {
+            "id": "01MA17WHQZVD7A94ZJC7GXNS9V",
+            "type_id": "01MA17NWGZEY5QY8X9F9DHSTGQ",
+            "version": 2,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Jumlah Nasabah Realisasi\",\"type\":\"number\",\"key\":\"jumlah_realisasi_2\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Jumlah Realisasi\",\"type\":\"number\",\"key\":\"jumlah_realisasi\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-17 05:34:03"
+        },
+        {
+            "id": "01MA3BFRMBS1VB44Z4A2CP6ETM",
+            "type_id": "01MA3B5VBWCJFE2B3040HYAQEW",
+            "version": 1,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Jenis Produk\",\"type\":\"choice\",\"key\":\"jenis_produk\",\"required\":true,\"when\":null,\"options\":[\"TAUMAN\",\"SIMPEL\",\"TAMASKOT\"]},{\"label\":\"Jumlah Nasabah\",\"type\":\"text\",\"key\":\"jumlah_nasabah\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nominal Tabungan\",\"type\":\"number\",\"key\":\"nominal_tabungan\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-18 01:15:27"
+        },
+        {
+            "id": "01MA3BH0WEBTE235NB9FSWPABZ",
+            "type_id": "01MA0Y5AGETWTR4S14RQD9Y403",
+            "version": 2,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Jumlah Nasabah Deposito\",\"type\":\"number\",\"key\":\"jumlah_nasabah_deposito\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Realisasi Deposito\",\"type\":\"number\",\"key\":\"realisasi_deposito\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Foto Kegiatan\",\"type\":\"evidence\",\"key\":\"foto_kegiatan\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-18 01:16:08"
+        },
+        {
+            "id": "01MA3BY67KQ1V70SZDS89ZRV9Z",
+            "type_id": "01MA3B5VBWCJFE2B3040HYAQEW",
+            "version": 2,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Jenis Produk\",\"type\":\"choice\",\"key\":\"jenis_produk\",\"required\":true,\"when\":null,\"options\":[\"TAUMAN\",\"SIMPEL\",\"TAMASKOT\"]},{\"label\":\"Jumlah Nasabah\",\"type\":\"text\",\"key\":\"jumlah_nasabah\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nominal Tabungan\",\"type\":\"number\",\"key\":\"nominal_tabungan\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Foto Kegiatan\",\"type\":\"evidence\",\"key\":\"foto_kegiatan\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-18 01:23:20"
+        },
+        {
+            "id": "01MA3DAEPDZEHRN1WXE99V49Q7",
+            "type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "version": 8,
+            "state": "published",
+            "fields": "[{\"label\":\"Waktu mulai\",\"key\":\"mulai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Waktu selesai\",\"key\":\"selesai\",\"type\":\"time\",\"required\":true,\"options\":[]},{\"label\":\"Kegiatan\",\"type\":\"choice\",\"key\":\"jenis\",\"required\":true,\"when\":null,\"options\":[\"Survei\",\"Prospek\",\"Register\",\"Hasil Survey\",\"Lainnyaa\"]},{\"label\":\"Kegiatan Lainnya\",\"type\":\"text\",\"key\":\"kegiatan_lainnya\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Jumlah debitur\",\"type\":\"number\",\"key\":\"debitur\",\"required\":true,\"when\":null,\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Jumlah Nominal Registrasi\",\"type\":\"number\",\"key\":\"jumlah_nominal_registrasi\",\"required\":true,\"when\":\"jenis\",\"value\":\"Register\",\"options\":[]},{\"label\":\"Nama Nasabah\",\"type\":\"text\",\"key\":\"nama_nasabah\",\"when\":\"jenis\",\"value\":\"Lainnyaa\",\"required\":false,\"options\":[]},{\"label\":\"Nasabah survei\",\"type\":\"text\",\"key\":\"nasabah_survei\",\"required\":true,\"when\":\"jenis\",\"value\":\"Survei\",\"options\":[]},{\"label\":\"Nama Debitur\",\"type\":\"text\",\"key\":\"nama_debitur_2\",\"required\":true,\"when\":\"jenis\",\"value\":\"Hasil Survey\",\"options\":[]},{\"label\":\"Nasabah prospek\",\"type\":\"text\",\"key\":\"nasabah_prospek\",\"required\":true,\"when\":\"jenis\",\"value\":\"Prospek\",\"options\":[]},{\"label\":\"Bukti kegiatan\",\"type\":\"evidence\",\"key\":\"bukti\",\"required\":true,\"when\":null,\"options\":[]}]",
+            "published_at": "2026-12-18 01:47:30"
+        }
+    ],
+    "kpi_periods": [
+        {
+            "id": 1,
+            "team_id": 2,
+            "month": "2026-12-01",
+            "enabled": 1,
+            "managed": 1
+        },
+        {
+            "id": 2,
+            "team_id": 3,
+            "month": "2026-12-01",
+            "enabled": 1,
+            "managed": 1
+        }
+    ],
+    "kpi_metrics": [
+        {
+            "id": 1,
+            "period_id": 1,
+            "activity_type_id": "01M9ZD1QCW870PCC757CYK6Y6E",
+            "label": "Tabungan",
+            "unit": "Rp",
+            "method": "funding",
+            "number_key": "nominal_dana",
+            "choice_key": "produk",
+            "choice_value": "Tabungan",
+            "enabled": 0,
+            "metric_key": "01MA0VW5R7YG0JMZPCAVRPKPNZ",
+            "retired": 1,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 2,
+            "period_id": 1,
+            "activity_type_id": "01M9ZD1QCW870PCC757CYK6Y6E",
+            "label": "Deposito",
+            "unit": "Rp",
+            "method": "funding",
+            "number_key": "nominal_dana",
+            "choice_key": "produk",
+            "choice_value": "Deposito",
+            "enabled": 0,
+            "metric_key": "01MA0VW5RA9Y1BYHA8EA1NRQZ3",
+            "retired": 1,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 5,
+            "period_id": 1,
+            "activity_type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "label": "Laporan survei",
+            "unit": "laporan",
+            "method": "count",
+            "number_key": null,
+            "choice_key": "jenis",
+            "choice_value": "Survei",
+            "enabled": 0,
+            "metric_key": "01MA0VW5RKC7JMZ4XG6XT2N2AB",
+            "retired": 1,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 6,
+            "period_id": 1,
+            "activity_type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "label": "Debitur disurvei",
+            "unit": "debitur",
+            "method": "sum",
+            "number_key": "debitur",
+            "choice_key": "jenis",
+            "choice_value": "Survei",
+            "enabled": 0,
+            "metric_key": "01MA0VW5RNZ7AJ2H1PAZ5ZEESY",
+            "retired": 1,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 7,
+            "period_id": 1,
+            "activity_type_id": null,
+            "label": "Total DPK",
+            "unit": "Rp",
+            "method": "combined",
+            "number_key": null,
+            "choice_key": null,
+            "choice_value": null,
+            "enabled": 0,
+            "metric_key": "01MA0VW5RSTMXBG0ZM89X28CRK",
+            "retired": 1,
+            "component_keys": "[\"01MA0VW5R7YG0JMZPCAVRPKPNZ\",\"01MA0VW5RA9Y1BYHA8EA1NRQZ3\"]",
+            "summary_order": null
+        },
+        {
+            "id": 9,
+            "period_id": 1,
+            "activity_type_id": "01MA17NWGZEY5QY8X9F9DHSTGQ",
+            "label": "REALISASI",
+            "unit": "Rp.",
+            "method": "sum",
+            "number_key": "jumlah_realisasi",
+            "choice_key": null,
+            "choice_value": null,
+            "enabled": 1,
+            "metric_key": "01MA0XSZZRN2SMQ0MJ60FQMM5N",
+            "retired": 0,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 10,
+            "period_id": 2,
+            "activity_type_id": "01MA0Y5AGETWTR4S14RQD9Y403",
+            "label": "DEPOSITO",
+            "unit": "Rp.",
+            "method": "sum",
+            "number_key": "realisasi_deposito",
+            "choice_key": null,
+            "choice_value": null,
+            "enabled": 1,
+            "metric_key": "01MA0YFE4MSBRPJGMZEX32V2MR",
+            "retired": 0,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 11,
+            "period_id": 2,
+            "activity_type_id": "01MA3B5VBWCJFE2B3040HYAQEW",
+            "label": "TABUNGAN",
+            "unit": "Rp.",
+            "method": "sum",
+            "number_key": "nominal_tabungan",
+            "choice_key": null,
+            "choice_value": null,
+            "enabled": 1,
+            "metric_key": "01MA3C0SH0AT3ZBSJPTBW8AJKY",
+            "retired": 0,
+            "component_keys": null,
+            "summary_order": null
+        },
+        {
+            "id": 12,
+            "period_id": 1,
+            "activity_type_id": "01M9CDCBKGY58BXS5XGRH8T0K4",
+            "label": "REGISTRASI",
+            "unit": "Rp.",
+            "method": "sum",
+            "number_key": "jumlah_nominal_registrasi",
+            "choice_key": "jenis",
+            "choice_value": "Register",
+            "enabled": 1,
+            "metric_key": "01MA3DBGWJ2B2BJKBZGH09SM2N",
+            "retired": 0,
+            "component_keys": null,
+            "summary_order": null
+        }
+    ],
+    "atk_items": [
+        {
+            "id": 1,
+            "code": "ATK001",
+            "name": "Kertas A4 75 gsm",
+            "unit": "rim",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 2,
+            "code": "ATK002",
+            "name": "Kertas F4 75 gsm",
+            "unit": "rim",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 3,
+            "code": "ATK003",
+            "name": "Penggaris",
+            "unit": "pcs",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 4,
+            "code": "ATK004",
+            "name": "tipe-x",
+            "unit": "pcs",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 5,
+            "code": "ATK005",
+            "name": "kertas foto",
+            "unit": "rim",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 6,
+            "code": "ATK006",
+            "name": "pulpen",
+            "unit": "pcs",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 7,
+            "code": "ATK007",
+            "name": "pensil",
+            "unit": "pcs",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 8,
+            "code": "ATK008",
+            "name": "staples",
+            "unit": "pack",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        },
+        {
+            "id": 9,
+            "code": "ATK009",
+            "name": "map biola",
+            "unit": "pcs",
+            "category": null,
+            "active": 1,
+            "reference_price": null
+        }
+    ]
+}

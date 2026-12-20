@@ -25,7 +25,7 @@ final class AttendanceReports
             if (isset($filter['break_status']) && $state !== $filter['break_status']) {
                 continue;
             }
-            $identity = ['date' => $segment->work_date, 'name' => $segment->name, 'team' => $segment->team_name];
+            $identity = ['date' => $segment->work_date, 'name' => $segment->name, 'team' => $segment->team_name ?? 'Lintas Tim'];
             $seconds = AttendanceMatrix::seconds($segment->started_at, $segment->ended_at);
             $session = $identity + [
                 'id' => $segment->id, 'number' => $number, 'state' => $state, 'status' => AttendanceMatrix::STATUSES[$state],
@@ -55,11 +55,33 @@ final class AttendanceReports
         return Access::forPeriod(Access::scope(DB::table('sessions_work as s'), $viewer, 's.'), $filter, 's.')
             ->whereIn('s.work_date', $days)
             ->join('users as u', 'u.id', '=', 's.user_id')
-            ->join('teams as t', 't.id', '=', 's.team_id')
+            ->leftJoin('teams as t', 't.id', '=', 's.team_id')
             ->join('attendance_breaks as b', 'b.session_id', '=', 's.id')
             ->leftJoin('break_evidence as start_proof', 'start_proof.event_id', '=', 'b.id')
             ->leftJoin('break_evidence as end_proof', 'end_proof.event_id', '=', 'b.end_event_id')
             ->select('b.id', 's.user_id', 's.team_id', 's.work_date', 'u.name', 't.name as team_name',
                 'b.started_at', 'b.ended_at', 'start_proof.event_id as start_photo', 'end_proof.event_id as end_photo');
+    }
+
+    public function people(User $viewer, array $filter): Builder
+    {
+        $assigned = DB::table('assignments as a')
+            ->where('a.assignment_role', 'petugas')
+            ->when($viewer->hasRole('kepala') && !$viewer->hasRole('admin'),
+                fn ($query) => $query->whereIn('a.team_id', Access::teams($viewer)))
+            ->when($filter['team_id'], fn ($query) => $query->where('a.team_id', $filter['team_id']))
+            ->where('a.starts_on', '<=', $filter['to'])
+            ->where(fn ($query) => $query->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $filter['from']))
+            ->select('a.user_id');
+
+        $recorded = fn (string $table) => Access::forPeriod(
+            Access::scope(DB::table($table), $viewer), array_diff_key($filter, ['user_id' => true])
+        )->select('user_id');
+
+        return DB::table('users')->where(function (Builder $query) use ($assigned, $recorded) {
+            $query->whereIn('id', $assigned)
+                ->orWhereIn('id', $recorded('sessions_work'))
+                ->orWhereIn('id', $recorded('corrections'));
+        });
     }
 }

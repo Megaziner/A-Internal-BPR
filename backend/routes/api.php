@@ -14,9 +14,11 @@ Route::prefix('v1')->group(function(){
         Route::post('attendance/events',[M::class,'event']);Route::match(['get','post'],'attendance/corrections',[M::class,'corrections']);
         Route::get('atk/items',[InventoryController::class,'mobileItems']);
         Route::get('atk/requests',[InventoryController::class,'mobileRequests']);
+        Route::get('activity-types',[M::class,'types']);
+        Route::get('reports',[M::class,'listReports']);
         Route::post('atk/requests',[InventoryController::class,'mobileSubmit']);
-        Route::get('activity-types',[M::class,'types']);Route::get('activity-types/{id}/form',[M::class,'form']);
-        Route::get('reports',[M::class,'listReports']);Route::get('reports/{id}',[M::class,'report']);
+        Route::get('activity-types/{id}/form',[M::class,'form']);
+        Route::get('reports/{id}',[M::class,'report']);
         Route::post('reports',[M::class,'submit']);Route::post('reports/{id}/revisions',[M::class,'submit']);
         Route::get('files/{id}/download',[M::class,'file']);
     });

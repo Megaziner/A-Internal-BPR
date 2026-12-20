@@ -26,4 +26,8 @@ class Input {
         $page=$q->paginate(30,['*'],'page',max(1,(int)$r->input('page',1)));
         return ['data'=>$page->items(),'meta'=>['page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()]];
     }
+    public static function emptyPage(Request $r): array
+    {
+        return ['data' => [], 'meta' => ['page' => max(1, (int) $r->input('page', 1)), 'last_page' => 1, 'total' => 0]];
+    }
 }

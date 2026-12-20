@@ -18,9 +18,8 @@ final class AttendanceDesk
             ->when($viewer->hasRole('kepala') && !$viewer->hasRole('admin'),
                 fn ($query) => $query->whereIn('id', Access::teams($viewer)))
             ->where('id', $filter['team_id'])->value('name') ?? 'Tim terpilih');
-        $staff = empty($filter['user_id']) ? 'semua petugas' : (Access::scope(DB::table('assignments as a'), $viewer, 'a.')
-            ->join('users as u', 'u.id', '=', 'a.user_id')
-            ->where(['a.user_id' => $filter['user_id'], 'a.assignment_role' => 'petugas'])->value('u.name') ?? 'petugas terpilih');
+        $staff = empty($filter['user_id']) ? 'semua pegawai' : ($reports->people($viewer, $filter)
+            ->where('id', $filter['user_id'])->value('name') ?? 'pegawai terpilih');
         $status = AttendanceMatrix::STATUSES[$filter['break_status'] ?? ''] ?? 'semua status';
         $label = implode(', ', [$team, $staff, $status]).($filter['weekdays'] ? ', Senin–Jumat' : '');
         $name = 'Rekap-Istirahat-'.$filter['from'].'-'.$filter['to'].'.xlsx';

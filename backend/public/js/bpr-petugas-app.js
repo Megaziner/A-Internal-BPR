@@ -199,7 +199,7 @@ const category = label => categories.find(row => row.label === label) ?? {icon: 
 const state = {
   screen: 'today', user: {}, day: today(), home: {}, month: null, breaks: [],
   historyDate: today(), history: {},
-  drafts: [], forms: [], form: null, formParent: 'activities', errors: {},
+  drafts: [], forms: [], catalogLoaded: false, form: null, formParent: 'activities', errors: {},
   sheet: null, stock: [], items: Object.create(null), requests: [], requestPage: 1,
   requestPages: 1, atkStatus: '', note: '', atkPending: false, report: null,
 };
@@ -293,6 +293,7 @@ const loaders = {
     state.forms = data.forms;
     state.drafts = data.drafts;
     state.catalogError = data.error;
+    state.catalogLoaded = true;
   }),
   history: () => load('history', () => call('history', {date: state.historyDate}), data => state.history = data),
   stationery: (status = state.atkStatus) => load('stationery', () => call('atk',{status}), data => {
@@ -362,7 +363,7 @@ function todayPage() {
   const restLabel = active ? 'Sedang istirahat' : current ? 'Selesai' : 'Belum istirahat';
   const month = state.month;
   return appbar() + page(`
-    ${heading('Halo, Petugas', `<span class="dim-row">${ico('calendar-days',15)} ${fullDate(day)}</span>`,
+    ${heading(state.user.name?.trim() ? 'Halo, ' + safe(state.user.name.trim()) : 'Halo', `<span class="dim-row">${ico('calendar-days',15)} ${fullDate(day)}</span>`,
       iconBtn('refresh-cw','Segarkan status','refresh','today','outline'))}
     ${notice(state.home.error)}
     <section class="clock-card" aria-label="Waktu setempat">
@@ -394,7 +395,8 @@ function activitiesPage() {
   return appbar() + page(`
     ${heading('Kegiatan', credit ? 'Laporan kegiatan kredit petugas.' : 'Laporan kegiatan petugas.')}
     ${notice(state.catalogError)}
-    ${reportShortcut()}
+    ${state.catalogLoaded && !state.forms.length && !state.catalogError
+      ? emptyCard('clipboard-list','Belum ada formulir yang tersedia untuk tim Anda') : reportShortcut()}
     <section><div class="title-row"><h3 class="section-title">Draf di perangkat</h3><span class="caption">${state.drafts.length} draf</span></div>
       <div class="tray">${state.drafts.length ? state.drafts.map(draft => `<button class="card card-line click-row" type="button" data-action="edit-draft" data-value="${safe(draft.id)}">
         ${tile('file-pen-line')}<span class="row-label"><span class="card-label">${safe(draft.form.label)}${draft.values?.jenis ? ' · ' + safe(draft.values.jenis) : ''}</span>

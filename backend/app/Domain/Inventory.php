@@ -27,14 +27,14 @@ final class Inventory
         return DB::table('atk_items')->orderBy('name')->orderBy('id');
     }
 
-    public function requests(User $user)
+    public function requests(User $user, bool $personal = false)
     {
         abort_unless($user->active && ($user->hasRole('admin') || self::canRequest($user)), 403);
 
         return DB::table('atk_requests as r')
             ->join('users as u', 'u.id', '=', 'r.user_id')
             ->leftJoin('users as approver', 'approver.id', '=', 'r.decided_by')
-            ->when(!$user->hasRole('admin'), fn($query) => $query->where('r.user_id', $user->id))
+            ->when($personal || !$user->hasRole('admin'), fn($query) => $query->where('r.user_id', $user->id))
             ->select('r.id', 'r.status', 'r.note', 'r.decision_note', 'r.created_at', 'r.decided_at','r.unit_name',
                 'u.name as requester', 'approver.name as reviewer')
             ->orderByDesc('r.created_at')->orderByDesc('r.id');
@@ -57,7 +57,7 @@ final class Inventory
         }, $requests);
     }
 
-    public function submit(User $user, array $input, string $key): array
+    public function submit(User $user, array $input, string $key, bool $personal = false): array
     {
         abort_unless(Str::isUuid($key), 422, 'ID pengajuan ATK wajib berupa UUID.');
         $items = collect($input['items'])->map(fn($item) => [
@@ -67,9 +67,9 @@ final class Inventory
         $note = $input['note'] ?? null;
         $fingerprint = hash('sha256', json_encode([$items, $note], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($user, $items, $note, $key, $fingerprint) {
+        return DB::transaction(function () use ($user, $items, $note, $key, $fingerprint, $personal) {
             $actor = User::lockForUpdate()->findOrFail($user->id);
-            abort_unless(self::canRequest($actor), 403);
+            abort_unless($personal ? Access::canRecordBreak($actor) : self::canRequest($actor), 403);
             $previous = DB::table('atk_requests')->where(['user_id'=>$actor->id, 'client_key'=>$key])->first();
             if ($previous) {
                 abort_unless(hash_equals($previous->fingerprint, $fingerprint), 409, 'ID pengajuan sudah dipakai untuk isi lain.');

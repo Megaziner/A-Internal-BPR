@@ -19,7 +19,7 @@ final class InventoryController
     public function mobileRequests(Request $request, Inventory $inventory): array
     {
         $status=$request->validate(['status'=>'nullable|in:Menunggu,Disetujui,Ditolak'])['status']??null;
-        $query=$inventory->requests($request->user())->when($status,fn($q)=>$q->where('r.status',$status));
+        $query=$inventory->requests($request->user(), personal: true)->when($status,fn($q)=>$q->where('r.status',$status));
         $page = Input::page($query, $request);
         $page['data'] = $inventory->attachItems($page['data']);
         return $page;
@@ -27,7 +27,7 @@ final class InventoryController
 
     public function mobileSubmit(Request $request, Inventory $inventory): array
     {
-        return $inventory->submit($request->user(), $this->validateRequest($request), $request->header('Idempotency-Key',''));
+        return $inventory->submit($request->user(), $this->validateRequest($request), $request->header('Idempotency-Key',''), personal: true);
     }
 
     public function submit(Request $request, Inventory $inventory)

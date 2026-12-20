@@ -12,7 +12,7 @@ final class OfficerPortal
 {
     public function loginPage(Request $request)
     {
-        if ($request->user()?->active && $request->user()->hasRole('petugas')) {
+        if (Access::canRecordBreak(Auth::guard('officer')->user())) {
             return redirect()->route('petugas.home');
         }
         return response()->view('petugas.login')->header('Cache-Control', 'private, no-store');
@@ -24,25 +24,24 @@ final class OfficerPortal
         $key = 'officer-web:'.hash('sha256', $request->ip().'|'.mb_strtolower($data['username']));
         abort_if(RateLimiter::tooManyAttempts($key, 5), 429, 'Tunggu sebelum mencoba masuk lagi.');
         $user = User::where('username', $data['username'])->first();
-        if (!$user || !Hash::check($data['password'], $user->password) || !$user->active || !$user->hasRole('petugas')) {
+        if (!$user || !Hash::check($data['password'], $user->password) || !Access::canRecordBreak($user)) {
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['username' => 'Nama pengguna atau sandi tidak sesuai.']);
         }
         RateLimiter::clear($key);
-        if (count(Access::teams($user)) !== 1) {
+        if ($user->hasRole('petugas') && count(Access::teams($user)) !== 1) {
             throw ValidationException::withMessages(['username' => 'Penugasan tim belum aktif. Hubungi Admin.']);
         }
 
-        Auth::guard('web')->login($user);
+        Auth::guard('officer')->login($user);
         $request->session()->regenerate();
         return redirect()->route('petugas.home');
     }
 
     public function logout(Request $request)
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        Auth::guard('officer')->logoutCurrentDevice();
+        $request->session()->regenerate(true);
         return $request->expectsJson()
             ? response()->json(['ok' => true])
             : redirect()->route('petugas.login');
@@ -100,7 +99,7 @@ final class OfficerPortal
 
     public function history(Request $request, MobileController $mobile, Attendance $attendance)
     {
-        if (!$request->hasAny(['mode', 'from', 'to', 'page'])) {
+        if (!$request->user()->hasRole('petugas') || !$request->hasAny(['mode', 'from', 'to', 'page'])) {
             return view('petugas.app', ['screen' => 'history']);
         }
         $mode = $request->validate(['mode' => 'nullable|in:kegiatan,istirahat,koreksi'])['mode'] ?? 'kegiatan';
@@ -120,7 +119,7 @@ final class OfficerPortal
 
     public function report(Request $request, Reports $reports, string $id)
     {
-        $reports->detail($request->user(), $id);
+        $reports->detail($request->user(), $id, personal: true);
 
         return view('petugas.app', ['screen' => 'report', 'selected' => $id]);
     }

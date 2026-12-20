@@ -14,7 +14,7 @@ class Attendance {
         foreach($events as &$e) foreach(['recorded_at','original_at','effective_at'] as $k) $e[$k]=CarbonImmutable::parse($e[$k],'UTC')->toIso8601String();
         return $v+['work_date'=>$date,'version'=>(int)($s->version??0),'face_required'=>(bool)config('monitoring.face.required'),'events'=>$events,'needs_review'=>$date<Access::today() && $v['status']==='Istirahat'];
     }
-    private function session(User $u,string $date,int $team): object {
+    private function session(User $u,string $date,?int $team): object {
         $q=DB::table('sessions_work')->where(['user_id'=>$u->id,'work_date'=>$date]);
         if (!$q->exists()) DB::table('sessions_work')->insert(['id'=>Access::id(),'user_id'=>$u->id,'team_id'=>$team,'work_date'=>$date,'version'=>0,'state'=>'Belum istirahat']);
         return $q->lockForUpdate()->first();
@@ -45,7 +45,7 @@ class Attendance {
         return Access::once($u,'attendance',$key,$fingerprint,function()use($u,$p,$evidence){
             $date=$p['work_date']; $at=now('UTC')->toImmutable();
             abort_unless($date===$at->setTimezone('Asia/Makassar')->toDateString(),409,'Tanggal WITA telah berubah.');
-            $s=$this->session($u,$date,Access::team($u,$date)); $v=$this->view($u->id,$date);
+            $s=$this->session($u,$date,Access::attendanceTeam($u,$date)); $v=$this->view($u->id,$date);
             abort_unless((int)$p['attendance_version']==$s->version && in_array($p['action'],$v['available'],true),409,'Status istirahat berubah. Muat ulang.');
             BreakEvidence::checkFresh($evidence,$at,$date);
             $verified=app(FaceRecognition::class)->consume($u,$p);
@@ -68,7 +68,9 @@ class Attendance {
             }
             $at=CarbonImmutable::parse($date.' '.$p['time'],'Asia/Makassar')->utc();
             abort_if($at->isFuture(),422,'Jam usulan melewati waktu sekarang.');
-            $id=Access::id(); DB::table('corrections')->insert(['id'=>$id,'user_id'=>$u->id,'team_id'=>$event->team_id??(DB::table('sessions_work')->where(['user_id'=>$u->id,'work_date'=>$date])->value('team_id')??Access::team($u,$date)),'work_date'=>$date,
+            $session = $event ?? DB::table('sessions_work')->where(['user_id'=>$u->id,'work_date'=>$date])->first();
+            $team = $session ? $session->team_id : Access::attendanceTeam($u, $date);
+            $id=Access::id(); DB::table('corrections')->insert(['id'=>$id,'user_id'=>$u->id,'team_id'=>$team,'work_date'=>$date,
                 'event_id'=>$event?->id,'previous_at'=>$event?->effective_at,'proposed_at'=>$at,'action'=>$p['action'],'reason'=>$p['reason'],'status'=>'Dikirim','created_at'=>now()]);
             Access::audit($u,'Koreksi diajukan',$id); return ['id'=>$id,'status'=>'Dikirim'];
         });

@@ -20,7 +20,10 @@ class Reports {
     public function submit(User $u,array $p,?UploadedFile $file,string $key,?string $reportId=null): array {
         $hash=$file?hash_file('sha256',$file->getRealPath()):null;
         $result = Access::once($u,'report:'.($reportId??'new'),$key,$p+['sha256'=>$hash],function()use($u,$p,$file,$reportId,$hash){
-            $team=Access::team($u,$p['work_date']); $type=DB::table('activity_types')->where('id',$p['type_id'])->where('team_id',$team)->lockForUpdate()->first(); abort_unless($type,404);
+            $type = DB::table('activity_types')->where('id', $p['type_id'])
+                ->whereIn('team_id', Access::activityTeams($u, $p['work_date']))->lockForUpdate()->first();
+            abort_unless($type, 404);
+            $team = $type->team_id;
             if ($type->archived_at !== null && $reportId === null) {
                 throw ValidationException::withMessages(['type_id' => 'Jenis kegiatan telah diarsipkan. Pilih kegiatan lain untuk laporan baru.']);
             }
@@ -69,8 +72,10 @@ class Reports {
         return json_encode($capture,JSON_THROW_ON_ERROR);
     }
 
-    public function detail(User $u,string $id): array {
-        $r=Access::scope(DB::table('reports'),$u)->where('id',$id)->first();abort_unless($r,404);
+    public function detail(User $u,string $id,bool $personal=false): array {
+        $query = DB::table('reports');
+        $scope = $personal ? $query->where('user_id', $u->id) : Access::scope($query, $u);
+        $r=$scope->where('id',$id)->first();abort_unless($r,404);
         $r->label=DB::table('activity_types')->where('id',$r->type_id)->value('label');
         $revisions=DB::table('revisions as r')->join('forms as f','f.id','=','r.form_id')->leftJoin('attachments as a','a.revision_id','=','r.id')
             ->leftJoin('reviews as v','v.revision_id','=','r.id')->where('r.report_id',$id)->orderByDesc('r.version')
@@ -79,9 +84,10 @@ class Reports {
         $r->status = self::displayStatus($r->status);
         return (array)$r+['revisions'=>$revisions];
     }
-    public function file(User $u,string $id,bool $inline=false) {
+    public function file(User $u,string $id,bool $inline=false,bool $personal=false) {
         $q=DB::table('attachments as a')->join('revisions as v','v.id','=','a.revision_id')->join('reports as r','r.id','=','v.report_id');
-        $a=Access::scope($q,$u,'r.')->where('a.id',$id)->first(['a.*']);abort_unless($a,404);
+        $scope = $personal ? $q->where('r.user_id', $u->id) : Access::scope($q,$u,'r.');
+        $a=$scope->where('a.id',$id)->first(['a.*']);abort_unless($a,404);
         $ext=match($a->mime){'application/pdf'=>'pdf','image/png'=>'png',default=>'jpg'};
         $disk=Storage::disk('local');
         $headers=['Content-Type'=>$a->mime,'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff'];

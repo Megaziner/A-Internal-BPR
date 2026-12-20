@@ -45,11 +45,11 @@ android {
         create("pilot") {
             dimension = "lingkungan"
             applicationIdSuffix = ".pilot"
-            resValue("string", "app_name", "Petugas BPR Pilot")
+            resValue("string", "app_name", "BK-Hub Pilot")
         }
         create("produksi") {
             dimension = "lingkungan"
-            resValue("string", "app_name", "Petugas BPR")
+            resValue("string", "app_name", "BK-Hub")
         }
     }
     buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("bprRelease") } }

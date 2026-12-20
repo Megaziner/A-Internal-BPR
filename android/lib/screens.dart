@@ -37,14 +37,21 @@ class _LoginState extends State<Login>{
     body: SafeArea(child: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(22), children: [
-        const Row(children: [
-          BankMark(size: 52),
-          SizedBox(width: 12),
-          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Monitoring Petugas', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-            Text('Bank Kotabaru', style: TextStyle(color: Color(0xffd8e8fc))),
-          ])),
-        ]),
+        const ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          child: Align(
+            heightFactor: 0.46,
+            child: Image(
+              image: AssetImage('assets/bk_hub_bank_logo.webp'),
+              width: double.infinity,
+              fit: BoxFit.fitWidth,
+              semanticLabel: 'Logo Bank Kotabaru',
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text('BK-Hub', textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 20),
         BankCard(padding: const EdgeInsets.all(20), child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [

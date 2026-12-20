@@ -135,19 +135,14 @@ class Workspace extends Page {
         }
         if ($tab === 'istirahat') {
             $selected = $r->validate(['break_session' => 'nullable|ulid'])['break_session'] ?? null;
-            $recap = app(AttendanceReports::class)->load($u, $f);
+            $attendanceReports = app(AttendanceReports::class);
+            $recap = $attendanceReports->load($u, $f);
             $groups = collect($recap['groups']);
             $page = LengthAwarePaginator::resolveCurrentPage('breaks_page');
             $data['breakRows'] = new LengthAwarePaginator($groups->forPage($page, 25), $groups->count(), 25, $page, [
                 'path' => $r->url(), 'pageName' => 'breaks_page', 'query' => ['tab' => 'istirahat'] + $f,
             ]);
-            $data['staff'] = DB::table('assignments as a')->join('users as u', 'u.id', '=', 'a.user_id')
-                ->where('a.assignment_role', 'petugas')
-                ->when($lead, fn ($query) => $query->whereIn('a.team_id', $teams->pluck('id')))
-                ->when($f['team_id'], fn ($query) => $query->where('a.team_id', $f['team_id']))
-                ->where('a.starts_on', '<=', $f['to'])
-                ->where(fn ($query) => $query->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $f['from']))
-                ->orderBy('u.name')->distinct()->get(['u.id', 'u.name']);
+            $data['staff'] = $attendanceReports->people($u, $f)->orderBy('name')->get(['id', 'name']);
             $data['breakDetail'] = $selected ? ($recap['breaks'][$selected] ?? null) : null;
             abort_if($selected && !$data['breakDetail'], 404);
             $data['breakTotals'] = $recap['totals'];

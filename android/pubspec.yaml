@@ -40,6 +40,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/bank_kotabaru.png
+    - assets/petugas_bpr_icon.png
+    - assets/bk_hub_bank_logo.webp
     - assets/monitoring_android.html
     - assets/monitoring_camera/
   fonts:

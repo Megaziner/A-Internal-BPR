@@ -101,8 +101,12 @@ class DeskController {
     }
     public function account(Request $r,Catalog $s){
         Gate::authorize('manage-catalog');$id=$r->validate(['id'=>'nullable|integer|exists:users,id'])['id']??null;
-        $passwordRule=$r->boolean('confirm_new_password') ? 'required|string|min:12|max:72|confirmed' : 'nullable|string|min:12|max:72';
-        $p=$r->validate(['username'=>['required','string','regex:/^[\p{L}\p{M}\p{N}_.-]+$/uD','max:80',Rule::unique('users')->ignore($id)],'email'=>['required','email','max:120',Rule::unique('users')->ignore($id)],
+        $passwordRule=$r->boolean('confirm_new_password') ? 'required|string|min:8|max:72|confirmed' : 'nullable|string|min:8|max:72';
+        $username = $r->input('username');
+        $usernameFormat = is_string($username) && str_contains($username, '@')
+            ? 'email'
+            : 'regex:/^[\p{L}\p{M}\p{N}_.-]+$/uD';
+        $p=$r->validate(['username'=>['required','string',$usernameFormat,'max:80',Rule::unique('users')->ignore($id)],'email'=>['required','email','max:120',Rule::unique('users')->ignore($id)],
             'name'=>'required|string|max:100','role'=>'required|in:petugas,kepala,admin,manajemen','teams'=>'nullable|array','teams.*'=>'integer|exists:teams,id','password'=>$passwordRule]);
         $s->account($r->user(),$p+['id'=>$id,'active'=>$r->boolean('active')]);
         if($r->boolean('from_account_workspace')){
@@ -112,7 +116,7 @@ class DeskController {
     }
     public function resetPassword(Request $r,string $id,Catalog $s){
         Gate::authorize('manage-catalog');
-        $p=$r->validate(['password'=>'required|string|min:12|max:72|confirmed']);
+        $p=$r->validate(['password'=>'required|string|min:8|max:72|confirmed']);
         $s->resetPassword($r->user(),$id,$p['password']);
         return redirect('/panel/ringkasan?tab=akun')->with('notice','Password diperbarui dan token perangkat sebelumnya dicabut.');
     }

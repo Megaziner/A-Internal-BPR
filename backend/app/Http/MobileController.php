@@ -10,15 +10,22 @@ class MobileController {
         $p=$r->validate(['username'=>'required|string|max:120','password'=>'required|string|max:200','device'=>'required|string|max:100']);
         $key='login:'.hash('sha256',$r->ip().'|'.strtolower($p['username']));abort_if(RateLimiter::tooManyAttempts($key,5),429,'Tunggu sebelum mencoba lagi.');
         $u=User::where('username',$p['username'])->first();
-        if(!$u || !$u->active || !Hash::check($p['password'],$u->password) || !$u->hasRole('petugas')){
+        if(!Access::canRecordBreak($u) || !Hash::check($p['password'],$u->password)){
             RateLimiter::hit($key,60);abort(401,'Nama pengguna atau sandi tidak sesuai.');
         }
-        RateLimiter::clear($key);$team=Access::team($u,Access::today());
+        RateLimiter::clear($key);
+        $profile = $this->profile($u);
         $token=$u->createToken($p['device'],['mobile'],now()->addDays(config('monitoring.token_days')));
-        return ['token'=>$token->plainTextToken,'user'=>['id'=>$u->id,'name'=>$u->name,'team_id'=>$team]];
+        return ['token'=>$token->plainTextToken,'user'=>$profile];
     }
     public function me(Request $r) {
-        $u=$r->user();$team=Access::team($u,Access::today());return ['id'=>$u->id,'name'=>$u->name,'team_id'=>$team,'team'=>DB::table('teams')->where('id',$team)->value('name')];
+        return $this->profile($r->user());
+    }
+    private function profile(User $user): array
+    {
+        $team = Access::attendanceTeam($user, Access::today());
+        return ['id'=>$user->id, 'name'=>$user->name, 'team_id'=>$team,
+            'team'=>$team === null ? 'Lintas Tim' : DB::table('teams')->where('id', $team)->value('name')];
     }
     public function fieldClock(): \Illuminate\Http\JsonResponse
     {
@@ -32,7 +39,7 @@ class MobileController {
         $month = substr(Access::today(), 0, 7);
 
         return ['user' => $user, 'attendance' => $this->today($r, $attendance),
-            'kpi' => $kpi->personal($r->user(), $user['team_id'], $month)];
+            'kpi' => $r->user()->hasRole('petugas') ? $kpi->personal($r->user(), $user['team_id'], $month) : null];
     }
     public function event(Request $r,Attendance $a){
         if (is_string($r->input('capture'))) {
@@ -57,12 +64,13 @@ class MobileController {
         return $a->correction($r->user(),$p,$r->header('Idempotency-Key',''));
     }
     public function types(Request $r){
-        $team=Access::team($r->user(),Access::today());return ['data'=>DB::table('activity_types as t')->where('team_id',$team)
+        $teams = Access::activityTeams($r->user(), Access::today());
+        return ['data'=>DB::table('activity_types as t')->whereIn('team_id', $teams)
             ->whereNull('t.archived_at')
             ->whereExists(fn($q)=>$q->selectRaw('1')->from('forms')->whereColumn('type_id','t.id')->where('state','published'))->orderBy('label')->get(['id','label'])];
     }
     public function form(Request $r,string $id,bool $newReport=false){
-        $t=DB::table('activity_types')->where(['id'=>$id,'team_id'=>Access::team($r->user(),Access::today())])->first();abort_unless($t,404);
+        $t=DB::table('activity_types')->where('id', $id)->whereIn('team_id', Access::activityTeams($r->user(), Access::today()))->first();abort_unless($t,404);
         if ($t->archived_at !== null) {
             abort_if($newReport || !DB::table('reports')->where([
                 'type_id'=>$id,'user_id'=>$r->user()->id,'team_id'=>$t->team_id,'status'=>Reports::REVISION_REQUIRED,
@@ -80,7 +88,7 @@ class MobileController {
         }
         return $page;
     }
-    public function report(Request $r,string $id,Reports $s){return $s->detail($r->user(),$id);}
+    public function report(Request $r,string $id,Reports $s){return $s->detail($r->user(),$id, personal: true);}
     public function submit(Request $r,Reports $s,?string $id=null){
         if(is_string($r->input('payload')))$r->merge(['payload'=>json_decode($r->input('payload'),true)]);
         if(is_string($r->input('capture'))) {
@@ -97,5 +105,5 @@ class MobileController {
         ]);
         return $s->submit($r->user(),$p,$r->file('evidence'),$r->header('Idempotency-Key',''),$id);
     }
-    public function file(Request $r,string $id,Reports $s){return $s->file($r->user(),$id);}
+    public function file(Request $r,string $id,Reports $s){return $s->file($r->user(),$id, personal: true);}
 }

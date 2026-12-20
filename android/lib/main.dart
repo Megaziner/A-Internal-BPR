@@ -43,7 +43,7 @@ class _MonitorState extends State<Monitor>{
   @override void dispose(){router.dispose();super.dispose();}
   @override Widget build(BuildContext c)=>ValueListenableBuilder<bool>(
     valueListenable:widget.client.darkMode,
-    builder:(context,dark,_)=>MaterialApp.router(title:'Monitoring Petugas',debugShowCheckedModeBanner:false,routerConfig:router,
+    builder:(context,dark,_)=>MaterialApp.router(title:'BK-Hub',debugShowCheckedModeBanner:false,routerConfig:router,
     locale:const Locale('id'),supportedLocales:const [Locale('id'),Locale('en')],localizationsDelegates:GlobalMaterialLocalizations.delegates,
     themeMode: dark ? ThemeMode.dark : ThemeMode.light,
     darkTheme: ThemeData(useMaterial3:true, brightness:Brightness.dark,
@@ -98,10 +98,11 @@ class Shell extends StatelessWidget {
         toolbarHeight: 62,
         titleSpacing: 14,
         title: const Row(children: [
-          BankMark(size: 38),
+          ClipRRect(borderRadius: BorderRadius.all(Radius.circular(9)),
+              child: Image(image: AssetImage('assets/petugas_bpr_icon.png'), width: 38, height: 38)),
           SizedBox(width: 10),
           Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Monitoring Petugas', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('BK-Hub', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
             Text('Bank Kotabaru', style: TextStyle(fontSize: 11, color: Color(0xffc4d6eb))),
           ])),
         ]),

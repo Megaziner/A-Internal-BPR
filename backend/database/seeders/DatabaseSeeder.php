@@ -1,6 +1,6 @@
 <?php
 namespace Database\Seeders;
-use App\Domain\{Access,Forms};
+use App\Domain\{Access,Forms,KatalogAwal};
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +9,10 @@ class DatabaseSeeder extends Seeder {
     public function run(): void {
         DB::transaction(function(){
             foreach(['admin','manajemen','kepala','petugas'] as $role)Role::findOrCreate($role,'web');
+            if (is_file(KatalogAwal::path())) {
+                $this->call(KonfigurasiAwalBprSeeder::class);
+                return;
+            }
             $team=[];
             foreach(['PKB','Kredit','PDM'] as $name){
                 DB::table('teams')->updateOrInsert(['name'=>$name]);$team[$name]=DB::table('teams')->where('name',$name)->value('id');
@@ -31,7 +35,7 @@ class DatabaseSeeder extends Seeder {
             }
             $pw=config('monitoring.pilot_password');
             if(!app()->environment(['local','testing']) || !$pw)return;
-            if(strlen($pw)<12)throw new \RuntimeException('PILOT_PASSWORD minimal 12 karakter.');
+            if(mb_strlen($pw)<8)throw new \RuntimeException('PILOT_PASSWORD minimal 8 karakter.');
             $accounts=[['admin','admin',null],['manajemen','manajemen',null]];
             foreach(array_keys($team) as $g)foreach(['petugas','kepala'] as $role)$accounts[]=[$role.'.'.strtolower($g),$role,$g];
             foreach($accounts as [$name,$role,$g]){
