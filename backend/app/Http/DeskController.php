@@ -1,6 +1,6 @@
 <?php
 namespace App\Http;
-use App\Domain\{Access,Attendance,Catalog,Reports};
+use App\Domain\{Access,Catalog,Reports};
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -10,10 +10,6 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 class DeskController {
     private function done(string $message){return back()->with('notice',$message);}
-    private function decision(Request $r): array {
-        $p=$r->validate(['decision'=>'required|in:approve,return','note'=>'nullable|required_if:decision,return|string|max:1000']);return [$p['decision']==='approve',$p['note']??''];
-    }
-    public function correct(Request $r,string $id,Attendance $s){$s->decide($r->user(),$id,...$this->decision($r));return $this->done('Keputusan koreksi disimpan.');}
     public function file(Request $r,string $id,Reports $s){return $s->file($r->user(),$id);}
     public function previewFile(Request $r,string $id,Reports $s){return $s->file($r->user(),$id,true);}
     public function team(Request $r){

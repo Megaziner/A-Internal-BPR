@@ -18,7 +18,7 @@ Route::prefix('petugas')->name('petugas.')->group(function () {
             Route::get('jam', [MobileController::class, 'fieldClock']);
             Route::get('formulir', [MobileController::class, 'types']);
             Route::get('laporan', [MobileController::class, 'listReports']);
-            Route::get('koreksi', [OfficerWebData::class, 'correctionHistory']);
+            Route::get('koreksi', [MobileController::class, 'corrections']);
             Route::get('barang', [InventoryController::class, 'mobileItems']);
             Route::get('pengajuan', [InventoryController::class, 'mobileRequests']);
             Route::get('formulir/{type}', [OfficerWebData::class, 'form'])->whereUlid('type');
@@ -30,7 +30,7 @@ Route::prefix('petugas')->name('petugas.')->group(function () {
         Route::post('istirahat', [MobileController::class, 'event'])->name('attendance.submit');
         Route::post('istirahat/wajah', [FaceController::class, 'verify'])->middleware('throttle:8,1')->name('attendance.face');
         Route::get('riwayat', [OfficerPortal::class, 'history'])->name('history');
-        Route::get('koreksi', [OfficerPortal::class, 'correction'])->name('correction');
+        Route::get('koreksi', fn () => redirect()->route('petugas.history'))->name('correction');
         Route::post('koreksi', [MobileController::class, 'corrections'])->name('correction.submit');
         Route::get('kpi/{metric}', [OfficerPortal::class, 'kpi'])->where('metric', 'dpk|[0-9]+')
             ->middleware(OfficerWorkOnly::class)->name('kpi.source');

@@ -2,8 +2,8 @@
 
 @section('scripts')
     <script src="{{ asset('js/bpr-petugas-camera.js') }}?v=3" defer></script>
-    <script src="{{ asset('js/bpr-petugas-browser.js') }}?v=1" defer></script>
-    <script src="{{ asset('js/bpr-petugas-app.js') }}?v=4" defer></script>
+    <script src="{{ asset('js/bpr-petugas-browser.js') }}?v=2" defer></script>
+    <script src="{{ asset('js/bpr-petugas-app.js') }}?v=5" defer></script>
 @endsection
 
 @section('body')

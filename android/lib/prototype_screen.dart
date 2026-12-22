@@ -116,11 +116,9 @@ class _PrototypeScreenState extends State<PrototypeScreen> {
         final range = period(args);
         final results = await Future.wait([
           api.allPages('/attendance', range),
-          api.allPages('/attendance/corrections'),
           api.allPages('/reports', range),
         ]);
-        return {'sessions': results[0], 'corrections': results[1].where((row) => row['work_date'] == range['from']).toList(),
-          'reports': results[2], 'pending': await api.breakPending('correction_pending') != null};
+        return {'sessions': results[0], 'reports': results[1]};
       case 'atk':
         final result = await Future.wait<Object>([
           api.allPages('/atk/items'),
@@ -154,10 +152,8 @@ class _PrototypeScreenState extends State<PrototypeScreen> {
         if (mode != 'light' && mode != 'dark') throw const FormatException('Pilih tampilan terang atau gelap.');
         await api.setDarkMode(mode=='dark');
         return mode;
-      case 'correction':
-        return sendPending('correction_pending', '/attendance/corrections', args);
       case 'atk-submit':
-        return sendPending('atk_pending', '/atk/requests', args);
+        return submitAtk(args);
       case 'form-open':
         return openForm(args);
       case 'form-revise':
@@ -179,21 +175,17 @@ class _PrototypeScreenState extends State<PrototypeScreen> {
     return id;
   }
 
-  Future<Data> sendPending(String key, String endpoint, Data args) async {
+  Future<Data> submitAtk(Data args) async {
     final vault = api.db!;
-    final isCorrection = key == 'correction_pending';
-    final existing = isCorrection ? await api.breakPending(key) : await vault.read(key);
-    final bodyKey = isCorrection ? 'p' : 'payload';
-    final previousBody = existing == null
-        ? null
-        : existing[bodyKey] ?? (isCorrection ? null : existing['body']);
-    final body = previousBody ?? args;
+    const key = 'atk_pending';
+    final existing = await vault.read(key);
+    final body = existing?['payload'] ?? existing?['body'] ?? args;
     final requestKey = (existing?['key'] as String?) ?? api.uuid.v4();
     if (existing == null) {
-      await vault.put(key, {'key': requestKey, bodyKey: body});
+      await vault.put(key, {'key': requestKey, 'payload': body});
     }
     try {
-      final response = await api.post(endpoint, body, requestKey);
+      final response = await api.post('/atk/requests', body, requestKey);
       await vault.remove(key);
       return response;
     } on DioException catch (error) {

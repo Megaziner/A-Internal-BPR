@@ -1,6 +1,6 @@
 <?php
 namespace App\Http;
-use App\Domain\{Access,Attendance,Forms,Reports,Shift,TeamKpi};
+use App\Domain\{Access,Attendance,Forms,Reports,TeamKpi};
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Hash,RateLimiter};
@@ -58,10 +58,10 @@ class MobileController {
             ->orderByDesc('work_date');
         $page=Input::page(Access::forPeriod($q,$f),$r);$page['data']=array_map(fn($s)=>$a->view($s->user_id,$s->work_date),$page['data']);return $page;
     }
-    public function corrections(Request $r,Attendance $a){
-        if($r->isMethod('get'))return Input::page(DB::table('corrections')->where('user_id',$r->user()->id)->whereIn('action',Shift::BREAK_ACTIONS)->orderByDesc('created_at'),$r);
-        $p=$r->validate(['work_date'=>'required|date_format:Y-m-d','action'=>'required|in:break_start,break_end','event_id'=>'nullable|ulid','time'=>'required|date_format:H:i','reason'=>'required|string|min:3|max:1000']);
-        return $a->correction($r->user(),$p,$r->header('Idempotency-Key',''));
+    public function corrections(Request $request): array
+    {
+        abort_if($request->isMethod('post'), 403, 'Koreksi istirahat sudah dinonaktifkan.');
+        return Input::emptyPage($request);
     }
     public function types(Request $r){
         $teams = Access::activityTeams($r->user(), Access::today());

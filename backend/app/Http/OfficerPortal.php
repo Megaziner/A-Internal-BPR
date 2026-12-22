@@ -2,7 +2,7 @@
 
 namespace App\Http;
 
-use App\Domain\{Access, Attendance, Reports, Shift, TeamKpi};
+use App\Domain\{Access, Attendance, Reports, TeamKpi};
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, Hash, RateLimiter};
@@ -103,13 +103,15 @@ final class OfficerPortal
             return view('petugas.app', ['screen' => 'history']);
         }
         $mode = $request->validate(['mode' => 'nullable|in:kegiatan,istirahat,koreksi'])['mode'] ?? 'kegiatan';
+        if ($mode === 'koreksi') {
+            return redirect()->route('petugas.history', ['mode' => 'istirahat']);
+        }
         $today = now('Asia/Makassar');
         if ($mode === 'istirahat' && !$request->filled('from') && !$request->filled('to')) {
             $request->merge(['from' => $today->copy()->subDays(13)->toDateString(), 'to' => $today->toDateString()]);
         }
         $results = match ($mode) {
             'istirahat' => $mobile->history($request, $attendance),
-            'koreksi' => $mobile->corrections($request, $attendance),
             default => $mobile->listReports($request),
         };
         return view('petugas.history', [
@@ -122,15 +124,6 @@ final class OfficerPortal
         $reports->detail($request->user(), $id, personal: true);
 
         return view('petugas.app', ['screen' => 'report', 'selected' => $id]);
-    }
-
-    public function correction(Request $request)
-    {
-        $fields = $request->validate([
-            'work_date' => 'nullable|date_format:Y-m-d', 'event_id' => 'nullable|ulid',
-            'action' => 'nullable|in:'.implode(',', Shift::BREAK_ACTIONS),
-        ]);
-        return view('petugas.correction', compact('fields'));
     }
 
     public function atk(Request $request)

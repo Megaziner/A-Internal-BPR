@@ -1,9 +1,9 @@
 <?php
 namespace Tests\Feature;
-use App\Domain\{Access,Attendance};
+use App\Domain\{Access,Attendance,BreakEvidence};
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\{DB,Schema};
 use Illuminate\Support\Str;
 use Tests\TestCase;
 class PanelTest extends TestCase {
@@ -44,20 +44,23 @@ class PanelTest extends TestCase {
         $this->assertSame(1,$other->tokens()->count());
     }
 
-    public function test_correction_preserves_original_and_invalidates_changed_time():void {
-        $u=User::where('username','petugas.pkb')->firstOrFail();$lead=User::where('username','kepala.pkb')->firstOrFail();
-        $a=app(Attendance::class);$this->travelTo(now('Asia/Makassar')->setTime(10,0)->utc());
-        config(['monitoring.face.required'=>false]);
-        $date=Access::today();$when=now('UTC')->toIso8601String();
-        $s=$a->record($u,['action'=>'break_start','work_date'=>$date,'attendance_version'=>0,
-            'capture'=>['source'=>'camera','captured_at'=>$when,'fix_at'=>$when,'lat'=>-3.29,'lon'=>116.17,'accuracy'=>14]],
-            (string)Str::uuid(),\Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg'));
+    public function test_old_corrections_are_hidden_and_cannot_be_decided(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $id = Access::id();
+        DB::table('corrections')->insert([
+            'id' => $id, 'user_id' => $admin->id, 'team_id' => null, 'work_date' => Access::today(),
+            'proposed_at' => now('UTC'), 'action' => 'break_start',
+            'reason' => 'Alasan lama yang tidak tampil', 'status' => 'Dikirim', 'created_at' => now('UTC'),
+        ]);
 
-        $event=$s['events'][0];$c=$a->correction($u,['event_id'=>$event['id'],'action'=>'break_start','time'=>'08:00','reason'=>'Jam istirahat fiktif','work_date'=>$date],(string)Str::uuid());
-        $a->decide($lead,$c['id'],true,'Uji');$after=$a->view($u->id,$date)['events'][0];
-        $this->assertSame($event['original_at'],$after['original_at']);$this->assertNotSame($after['effective_at'],$after['original_at']);
-        $this->assertDatabaseHas('corrections',['id'=>$c['id'],'status'=>'Disetujui','reviewer_id'=>$lead->id]);
+        $this->actingAs($admin)->get('/panel/ringkasan?tab=istirahat')->assertOk()
+            ->assertDontSee('Koreksi istirahat')
+            ->assertDontSee('Alasan lama yang tidak tampil');
+        $this->postJson('/operasi/koreksi/'.$id, ['decision' => 'approve'])->assertNotFound();
+        $this->assertDatabaseHas('corrections', ['id' => $id, 'status' => 'Dikirim']);
     }
+
     public function test_break_recap_shows_the_last_seven_days_or_selected_dates(): void
     {
         $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-01T16:30:00Z'));
@@ -91,7 +94,7 @@ class PanelTest extends TestCase {
                 'lat'=>-3.29, 'lon'=>116.17, 'accuracy'=>14],
         ], (string) Str::uuid(), \Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg', 30, 20));
         $events = [];
-        foreach (['break_start', 'break_end', 'break_start'] as $version => $action) {
+        foreach (['break_start', 'break_end'] as $version => $action) {
             $this->travelTo($start->addMinutes($version * 10));
             $time = now('UTC')->toIso8601String();
             $result = $attendance->record($officer, [
@@ -101,6 +104,27 @@ class PanelTest extends TestCase {
             ], (string) Str::uuid(), \Illuminate\Http\UploadedFile::fake()->image('istirahat.jpg', 20+$version, 20));
             $events[$version] = $result['events'][$version]['id'];
         }
+
+        // Sesi kedua ini mewakili catatan sebelum batas harian diberlakukan.
+        $legacyTime = $start->addMinutes(20)->utc();
+        $session = DB::table('sessions_work')->where(['user_id' => $officer->id, 'work_date' => Access::today()])->first();
+        $events[2] = Access::id();
+        DB::table('events')->insert([
+            'id' => $events[2], 'session_id' => $session->id, 'sequence' => 3, 'action' => 'break_start',
+            'recorded_at' => $legacyTime, 'effective_at' => $legacyTime, 'original_at' => $legacyTime,
+        ]);
+        DB::table('attendance_breaks')->insert([
+            'id' => $events[2], 'session_id' => $session->id, 'started_at' => $legacyTime,
+        ]);
+        DB::table('sessions_work')->where('id', $session->id)
+            ->update(['active_break_id' => $events[2], 'version' => 3, 'state' => 'Istirahat']);
+        $capture = [
+            'source' => 'camera', 'captured_at' => $legacyTime->toIso8601String(),
+            'fix_at' => $legacyTime->toIso8601String(), 'lat' => -3.29, 'lon' => 116.17, 'accuracy' => 14,
+        ];
+        BreakEvidence::store($officer, $events[2], BreakEvidence::prepare(
+            $capture, \Illuminate\Http\UploadedFile::fake()->image('istirahat-lama.jpg', 22, 20)
+        ));
 
         $this->actingAs($lead)->get('/panel/ringkasan?tab=istirahat&from=2026-11-30&to=2026-12-02')
             ->assertOk()->assertSee('2 rekap harian')->assertSee('Lihat sesi')->assertSee('Lihat Foto')
