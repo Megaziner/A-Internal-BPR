@@ -177,8 +177,16 @@ class _FieldCameraState extends State<FieldCamera> with WidgetsBindingObserver {
       };
 
       await device.lockCaptureOrientation(orientation);
+      late final (XFile, List<String>) shot;
       try {
-        file = await device.takePicture();
+        final capture = device.takePicture().then((image) {
+          file = image;
+          return image;
+        });
+        final stamp = trackLocation
+            ? photoStampLines(local: time, network: clock.timeAt(shutter), position: p)
+            : Future<List<String>>.value(const []);
+        shot = await (capture, stamp).wait;
       } finally {
         if (identical(camera, device)) {
           try {
@@ -189,15 +197,14 @@ class _FieldCameraState extends State<FieldCamera> with WidgetsBindingObserver {
         }
       }
 
-      final raw = await file.readAsBytes();
-      final stamp = trackLocation
-          ? await photoStampLines(local: time, network: clock.timeAt(shutter), position: p)
-          : const <String>[];
+      final (captured, stamp) = shot;
+      final raw = await captured.readAsBytes();
       final bytes = await encodeFieldPhoto(
         raw,
         size: widget.restProof ? 1024 : 1440,
         lines: stamp,
         landscapeRotation: landscapeRotation,
+        restProof: widget.restProof,
       );
       final faceBytes = widget.restProof && widget.face
           ? await encodeFieldPhoto(raw, size: 1440, landscapeRotation: landscapeRotation)
