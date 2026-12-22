@@ -101,7 +101,4 @@
 
     @include('panel.breaks.sessions')
     @include('panel.breaks.photos')
-    @if($corrections->total())
-        @include('panel.breaks.corrections')
-    @endif
 </div>

@@ -197,7 +197,7 @@ const statusTone = status => ['Tercatat', 'Disetujui', 'Dikirim', 'Selesai'].inc
   : status === 'Ditolak' ? 'neutral' : 'warm';
 const category = label => categories.find(row => row.label === label) ?? {icon: 'clipboard-list', color: ''};
 const state = {
-  screen: 'today', user: {}, day: today(), home: {}, month: null, breaks: [],
+  screen: 'today', user: {}, day: today(), home: {}, month: null,
   historyDate: today(), history: {},
   drafts: [], forms: [], catalogLoaded: false, form: null, formParent: 'activities', errors: {},
   sheet: null, stock: [], items: Object.create(null), requests: [], requestPage: 1,
@@ -315,12 +315,11 @@ function pairs(events = [], date = state.day) {
   const records = [];
   for (const event of events) {
     if (event.action === 'break_start') {
-      records.push({id: event.id, date, start: zonedTime(event.effective_at),
-        startId: event.id, startedAt: fromInstant(event.effective_at)});
+      records.push({date, start: zonedTime(event.effective_at),
+        startedAt: fromInstant(event.effective_at)});
     } else if (event.action === 'break_end' && records.length) {
       const record = last(records);
       record.end = zonedTime(event.effective_at);
-      record.endId = event.id;
       record.duration = Math.max(0, Math.floor((fromInstant(event.effective_at) - record.startedAt) / 60000));
     }
   }
@@ -360,7 +359,7 @@ function todayPage() {
   const status = state.home.attendance;
   const current = last(pairs(status?.work_date === day ? status.events : [], day));
   const active = Boolean(current && !current.end);
-  const restLabel = active ? 'Sedang istirahat' : current ? 'Selesai' : 'Belum istirahat';
+  const restLabel = active ? 'Sedang istirahat' : current ? 'Sesi hari ini selesai' : 'Belum istirahat';
   const month = state.month;
   return appbar() + page(`
     ${heading(state.user.name?.trim() ? 'Halo, ' + safe(state.user.name.trim()) : 'Halo', `<span class="dim-row">${ico('calendar-days',15)} ${fullDate(day)}</span>`,
@@ -375,7 +374,7 @@ function todayPage() {
       <dl class="stats rest-values">${stat('Mulai', current?.start || '—')}${stat('Selesai', current?.end || '—')}
         ${stat(active ? 'Berjalan' : 'Durasi total', status ? `${active ? durationMinutes(current) : Math.floor((status.break_seconds ?? 0) / 60)} mnt` : '—',
           active ? `data-rest-duration="${current.startedAt}"` : '')}</dl>
-      ${btn(state.home.pending ? 'Coba kirim lagi' : active ? 'Selesai istirahat' : 'Mulai istirahat',
+      ${btn(state.home.pending ? 'Coba kirim lagi' : active ? 'Selesai istirahat' : current ? 'Istirahat selesai' : 'Mulai istirahat',
         'break','primary block',{icon:active?'square':'play',disabled:!state.home.pending && (status?.work_date !== day || !status?.available?.length || state.home.offline)})}
       <p class="caption" style="margin-top:7px">Mulai dan selesai wajib memakai foto kamera berlokasi dan berwaktu WITA.</p>
     </section>
@@ -491,24 +490,17 @@ function breakRecord(record) {
     </div></div><div class="timeline">${[['Mulai istirahat','start'], ['Selesai istirahat','end']].map(([label,key]) =>
       `<div class="timeline-row"><span class="dot" aria-hidden="true"></span>
         <div class="row-label"><b>${label}</b><time>${record[key] ? safe(record[key]) + ' WITA' : '—'}</time></div>
-        ${record[key + 'Id'] ? `<button class="text-btn" type="button" data-action="adjust" data-value="${key}/${safe(record.id)}" aria-label="Koreksi ${label.toLowerCase()}">Koreksi</button>` : ''}</div>`).join('')}
+      </div>`).join('')}
     </div></article>`;
 }
 function historyPage() {
-  const records = state.breaks = (state.history.sessions ?? []).flatMap(row => pairs(row.events,row.work_date));
+  const records = (state.history.sessions ?? []).flatMap(row => pairs(row.events,row.work_date));
   const reports = state.history.reports ?? [];
-  const corrections = state.history.corrections ?? [];
-  const adjust = `<button class="text-btn" type="button" data-action="adjust">${ico('clock-3',16)} Ajukan tindakan terlewat</button>`;
   return appbar() + page(`
     ${heading('Riwayat')}${dateControl(state.historyDate,'history')}
     <section><h3 class="section-title">Riwayat istirahat</h3>
-      ${records.length ? records.map(breakRecord).join('') + adjust : `<div class="card empty-card">
-        <p class="empty-text"><span class="empty-icon">${ico('coffee',19)}</span><span class="card-label">Belum ada catatan istirahat</span></p>${adjust}</div>`}
-      ${state.history.pending ? btn('Coba kirim ulang koreksi','retry-adjust','secondary block') : ''}
-      ${corrections.length ? `<div class="tray">${corrections.map(row => `<article class="card card-line pad">
-        ${tile('clock-3','warm')}<div class="row-label"><span class="card-label">Koreksi ${row.action === 'break_start' ? 'mulai' : 'selesai'} istirahat</span>
-        <span class="subline">${zonedTime(row.proposed_at)} WITA${row.note ? ' · ' + safe(row.note) : ''}</span></div>${badge(row.status,statusTone(row.status))}
-      </article>`).join('')}</div>` : ''}</section>
+      ${records.length ? records.map(breakRecord).join('') : emptyCard('coffee','Belum ada catatan istirahat')}
+    </section>
     <section><h3 class="section-title">Laporan kegiatan</h3><div class="tray">
       ${reports.length ? reports.map(report => `<button class="card card-line click-row" type="button" data-action="show-report" data-value="${safe(report.id)}">
         ${tile('clipboard-check','green')}<span class="row-label"><span class="card-label">${safe(report.label)}</span>
@@ -584,19 +576,6 @@ function stationeryPage() {
 const screens = {today:todayPage, activities:activitiesPage, form:formPage, history:historyPage,
   report:reportPage, stationery:stationeryPage};
 
-function adjustmentDialog(sheet) {
-  return [sheet.record ? 'Koreksi waktu istirahat' : 'Ajukan tindakan terlewat', `<div class="sheet-stack">
-    <p class="subline">${fullDate(state.historyDate)} · WITA</p>
-    ${sheet.record ? `<p class="card-label">${sheet.action === 'start' ? 'Mulai istirahat' : 'Selesai istirahat'}</p>`
-      : `<div class="field"><label for="adjust-action">Tindakan</label><select id="adjust-action" class="control" data-sheet-field="action">
-      <option value="start"${sheet.action === 'start' ? ' selected' : ''}>Mulai istirahat</option>
-      <option value="end"${sheet.action === 'end' ? ' selected' : ''}>Selesai istirahat</option></select></div>`}
-    <div class="field"><label for="adjust-time">Waktu usulan (WITA)</label>
-      <input id="adjust-time" class="control" type="time" data-sheet-field="time" value="${safe(sheet.time)}"></div>
-    <div class="field"><label for="adjust-note">Alasan <span class="required">*</span></label>
-      <input id="adjust-note" class="control" maxlength="1000" data-sheet-field="reason" value="${safe(sheet.reason)}" placeholder="Tulis alasan singkat"></div>
-    <p id="sheet-error" class="field-error" aria-live="polite"></p></div>`,dialogFooter('Ajukan','commit-adjust')];
-}
 function optionsList(options, picked, action) {
   return `<div class="sheet-stack">${options.map(({value,label,icon,color}) => `<button class="choice${picked === value ? ' selected' : ''}"
     type="button" data-action="${action}" data-value="${safe(value)}">
@@ -606,7 +585,6 @@ const sheetViews = {
   date: dateDialog,
   time: timeDialog,
   stock: stockDialog,
-  adjust: adjustmentDialog,
   kind: ({field}) => ['Pilih jenis kegiatan', optionsList(field.options.map(label =>
     ({value:label,label,...category(label)})), state.form.values[field.key], 'commit-kind'), ''],
   form: () => ['Pilih kegiatan', optionsList(state.forms.map(form =>
@@ -825,31 +803,6 @@ const actions = {
       await loaders[source]();
     }
     redraw();
-  },
-  adjust: value => {
-    const [action,id] = (value || 'start/').split('/');
-    const record = state.breaks.find(row => row.id === id);
-    openSheet({type:'adjust',record,action,time:record?.[action] || minute(),reason:''});
-  },
-  'commit-adjust': async () => {
-    const {record,action,time,reason} = state.sheet;
-    if (!time || reason.trim().length < 3) return popupError('Isi waktu dan alasan minimal 3 karakter.');
-    try {
-      await call('correction',{work_date:state.historyDate,action:action === 'start' ? 'break_start' : 'break_end',
-        event_id:record?.[action + 'Id'],time,reason:reason.trim()});
-      closeSheet(false);
-      notify('Permintaan koreksi dikirim.');
-    } catch (error) {
-      popupError(error.message);
-      throw error;
-    } finally {
-      await loaders.history();
-    }
-  },
-  'retry-adjust': async () => {
-    await call('correction');
-    await loaders.history();
-    notify('Permintaan koreksi dikirim.');
   },
   stock: value => {
     const next = value || state.stock.find(({id}) => !hasOwn(state.items,id) && stockLimit(id) > 0)?.id || '';

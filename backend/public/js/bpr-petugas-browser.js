@@ -358,10 +358,10 @@
 
     async function history(date) {
         const query = {from: date, to: date};
-        const [sessions, corrections, reports] = await Promise.all([
-            all('data/istirahat', query), all('data/koreksi', {date}), all('data/laporan', query),
+        const [sessions, reports] = await Promise.all([
+            all('data/istirahat', query), all('data/laporan', query),
         ]);
-        return {sessions, corrections, reports, pending: pending.has('koreksi')};
+        return {sessions, reports};
     }
 
     async function logout() {
@@ -399,7 +399,6 @@
         logout,
         break: breakCamera,
         'set-appearance': ({mode}) => setMode(mode),
-        correction: data => sendPending('koreksi', data),
         'atk-submit': data => sendPending('atk', data),
         'form-open': openForm,
         'form-revise': ({id}) => revision(id),

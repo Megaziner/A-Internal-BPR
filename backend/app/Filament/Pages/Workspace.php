@@ -1,6 +1,6 @@
 <?php
 namespace App\Filament\Pages;
-use App\Domain\{Access,AttendanceMatrix,AttendanceReports,Inventory,KpiBoard,KpiPlan,KpiTargets,KpiYear,Reports,Shift,TeamKpi};
+use App\Domain\{Access,AttendanceMatrix,AttendanceReports,Inventory,KpiBoard,KpiPlan,KpiTargets,KpiYear,Reports,TeamKpi};
 use App\Http\Input;
 use App\Models\User;
 use Filament\Pages\Page;
@@ -148,8 +148,6 @@ class Workspace extends Page {
             $data['breakTotals'] = $recap['totals'];
             $data['breakOfficers'] = $recap['officers'];
             $data['breakStatuses'] = AttendanceMatrix::STATUSES;
-            $data['corrections'] = $q('corrections')->whereIn('action', Shift::BREAK_ACTIONS)
-                ->orderByDesc('created_at')->paginate(25, ['*'], 'cor_page')->withQueryString();
         }
         return $data;
     }

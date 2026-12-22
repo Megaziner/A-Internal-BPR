@@ -32,7 +32,13 @@ class MonitoringTest extends TestCase {
         $this->postJson($endpoint,$end,$endHeader)->assertUnprocessable()->assertJsonValidationErrors('photo');
         $this->post($endpoint,$end+['capture'=>json_encode($capture,JSON_THROW_ON_ERROR),
             'photo'=>UploadedFile::fake()->image('end.jpg',110,100)],$endHeader)
-            ->assertOk()->assertJsonPath('status','Selesai istirahat');
+            ->assertOk()->assertJsonPath('status','Selesai istirahat')->assertJsonPath('available',[]);
+        $secondStart = array_replace($start, [
+            'attendance_version' => 2,
+            'photo' => UploadedFile::fake()->image('second-start.jpg', 120, 100),
+        ]);
+        $this->post($endpoint, $secondStart, array_replace($header, ['Idempotency-Key' => (string)Str::uuid()]))
+            ->assertConflict();
         $this->assertDatabaseCount('events',2);
         $this->assertDatabaseCount('break_evidence',2);
         $photoUrl='/operasi/istirahat/foto/'.DB::table('break_evidence')->value('event_id');
@@ -110,6 +116,8 @@ class MonitoringTest extends TestCase {
         $headers=['Authorization'=>'Bearer '.$officer->createToken('UAT', ['mobile'])->plainTextToken];
         $this->getJson('/api/v1/home',$headers)->assertOk()
             ->assertJsonStructure(['user','attendance'])->assertJsonMissingPath('performance');
+        $this->getJson('/api/v1/attendance/corrections',$headers)->assertOk()->assertJsonPath('data',[]);
+        $this->postJson('/api/v1/attendance/corrections',[],$headers)->assertForbidden();
         $this->getJson('/api/v1/performance',$headers)->assertNotFound();
         $this->postJson('/api/v1/performance/actuals',[],$headers)->assertNotFound();
     }

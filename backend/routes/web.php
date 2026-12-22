@@ -9,7 +9,7 @@ Route::middleware(['auth:web','auth.session'])->prefix('operasi')->group(functio
     Route::get('istirahat/foto/{id}',BreakPhotoController::class)->whereUlid('id')->middleware('throttle:60,1');
     Route::post('wajah/{id}',[FaceController::class,'enroll'])->middleware('throttle:8,1');
     Route::post('wajah/{id}/hapus',[FaceController::class,'remove']);
-    Route::get('bukti/{id}',[D::class,'file']);Route::get('bukti/{id}/lihat',[D::class,'previewFile']);Route::post('koreksi/{id}',[D::class,'correct']);
+    Route::get('bukti/{id}',[D::class,'file']);Route::get('bukti/{id}/lihat',[D::class,'previewFile']);
     Route::post('atk/pengajuan',[InventoryController::class,'submit']);
     Route::get('atk/rekap',AtkReportController::class)->middleware('throttle:6,1');
     Route::post('atk/anggaran',[InventoryController::class,'budget']);
