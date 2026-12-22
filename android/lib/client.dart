@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -114,21 +115,32 @@ class Client extends ChangeNotifier {
       }
     }
     final file=pending['file'] as String;
+    final String key=pending['key'];
     final Data parameters=Data.from(pending['p']);
-    final body=FormData.fromMap({
-      ...parameters,
-      'capture':jsonEncode(parameters['capture']),
-    });
+    late final List<int> bytes;
     try {
-      body.files.add(MapEntry('photo',MultipartFile.fromBytes(await vault.bytes(file),filename:'istirahat.jpg')));
+      bytes=await vault.bytes(file);
     } catch (_) {
       await vault.remove(pendingKey);
       await vault.discardFile(file);
       throw const FormatException('Foto tertunda tidak dapat dibaca. Ambil foto baru.');
     }
+    final captureJson=jsonEncode(parameters['capture']);
+    Future<Data> submit() => post('/attendance/events', FormData.fromMap({
+      ...parameters,
+      'capture':captureJson,
+      'photo':MultipartFile.fromBytes(bytes,filename:'istirahat.jpg'),
+    }), key);
+
     late final Data response;
     try {
-      response=await post('/attendance/events',body,pending['key']);
+      try {
+        response=await submit();
+      } on DioException catch(e) {
+        if (!_canRetryBreak(e)) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 500 + Random().nextInt(500)));
+        response=await submit();
+      }
     } on DioException catch(e) {
       if([403,409,413,422].contains(e.response?.statusCode)){
         await vault.remove(pendingKey);
@@ -140,6 +152,16 @@ class Client extends ChangeNotifier {
     await vault.discardFile(file);
     return response;
   }
+
+  bool _canRetryBreak(DioException error) => switch (error.response?.statusCode) {
+    502 || 504 => true,
+    null => switch (error.type) {
+      DioExceptionType.connectionTimeout || DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout || DioExceptionType.connectionError => true,
+      _ => false,
+    },
+    _ => false,
+  };
   Future<List<Data>> catalog() async{
     final types=(await get('/activity-types'))['data'] as List;final all=<Data>[];
     for(final t in types){all.add(await get('/activity-types/'+t['id']+'/form'));}

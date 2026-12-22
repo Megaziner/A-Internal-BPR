@@ -303,7 +303,14 @@
         if (record.grant) data.set('face_grant', record.grant);
         data.set('capture', JSON.stringify(photo.meta));
         data.set('photo', photo.blob, 'istirahat.jpg');
-        return request('istirahat', {method: 'POST', body: data, key});
+        const send = () => request('istirahat', {method: 'POST', body: data, key});
+        try {
+            return await send();
+        } catch (error) {
+            if (!error.retry || (error.status != null && ![502, 504].includes(error.status))) throw error;
+            await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 500));
+            return send();
+        }
     }
 
     async function sendBreak(record) {

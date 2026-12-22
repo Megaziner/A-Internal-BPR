@@ -9,7 +9,9 @@
     const labelTime = date => dateFormat.format(date) + ' · ' + timeFormat.format(date) + ' WITA';
     const icon = (name, size) => `<span class="ico glyph-${name}" style="--i:${size}px" aria-hidden="true"></span>`;
     const jpg = (canvas, quality) => new Promise((resolve, reject) => {
-        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Foto tidak dapat disiapkan.')), 'image/jpeg', quality);
+        canvas.toBlob(blob => blob?.type === 'image/jpeg'
+            ? resolve(blob)
+            : reject(new Error('Foto tidak dapat disiapkan sebagai JPEG.')), 'image/jpeg', quality);
     });
     const coords = p => `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} · ±${Math.round(p.coords.accuracy)} m`;
     const fresh = p => p && Math.abs(Date.now() - p.timestamp) <= 25000 && p.coords.accuracy > 0;
@@ -100,23 +102,42 @@
         return Number.isFinite(value) ? value.toFixed(1).replace('.', ',') + ' ' + unit : '—';
     }
 
-    async function captureFrame(video, position, offset, faceRequired) {
+    async function attendanceJpeg(canvas) {
+        let blob = await jpg(canvas, .78);
+        for (const quality of [.66, .55]) {
+            if (blob.size <= 200 * 1024) break;
+            blob = await jpg(canvas, quality);
+        }
+        return blob;
+    }
+
+    async function captureFrame(video, position, offset, faceRequired, attendance) {
         const now = new Date();
         const date = new Date(+now + (offset ?? 0));
-        const canvas = document.createElement('canvas');
+        let canvas = document.createElement('canvas');
         const aspect = video.clientWidth / video.clientHeight;
         const cropWidth = Math.min(video.videoWidth, video.videoHeight * aspect);
         const cropHeight = cropWidth / aspect;
-        const scale = Math.min(1, 1280 / Math.max(cropWidth, cropHeight));
+        const maxSide = attendance && !faceRequired ? 1024 : 1280;
+        const scale = Math.min(1, maxSide / Math.max(cropWidth, cropHeight));
         canvas.width = Math.round(cropWidth * scale);
         canvas.height = Math.round(cropHeight * scale);
-        const ctx = canvas.getContext('2d');
+        let ctx = canvas.getContext('2d');
         ctx.drawImage(video, (video.videoWidth - cropWidth) / 2, (video.videoHeight - cropHeight) / 2,
             cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
         const [face, address] = await Promise.all([
             faceRequired ? jpg(canvas, .86) : null,
             reverseAddress(position),
         ]);
+        if (attendance && Math.max(canvas.width, canvas.height) > 1024) {
+            const smaller = document.createElement('canvas');
+            const resize = 1024 / Math.max(canvas.width, canvas.height);
+            smaller.width = Math.round(canvas.width * resize);
+            smaller.height = Math.round(canvas.height * resize);
+            ctx = smaller.getContext('2d');
+            ctx.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+            canvas = smaller;
+        }
         const fix = position?.coords;
         const elevation = fix?.altitude;
         const speed = Number.isFinite(fix?.speed) && fix.speed >= 0 ? fix.speed * 3.6 : null;
@@ -140,8 +161,8 @@
                 ctx.fillText(address.attribution, canvas.width - inset, top + size * 1.2, maxWidth);
             }
         }
-        let blob = await jpg(canvas, .85);
-        if (blob.size > 1500 * 1024) blob = await jpg(canvas, .65);
+        let blob = attendance ? await attendanceJpeg(canvas) : await jpg(canvas, .85);
+        if (!attendance && blob.size > 1500 * 1024) blob = await jpg(canvas, .65);
         if (blob.size > 1500 * 1024) throw new Error('Ukuran foto terlalu besar. Ambil foto ulang.');
         const meta = {source: 'camera', captured_at: date.toISOString()};
         if (position) Object.assign(meta, {
@@ -349,7 +370,7 @@
                 take.disabled = true;
                 message('Menyiapkan foto…');
                 try {
-                    result = await captureFrame(video, fix, offset, faceRequired);
+                    result = await captureFrame(video, fix, offset, faceRequired, attendance);
                     if (!active) return;
                     stop();
                     title.textContent = 'Tinjau foto';

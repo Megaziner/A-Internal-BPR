@@ -129,6 +129,7 @@ Future<Uint8List> encodeFieldPhoto(
   required int size,
   List<String> lines = const [],
   int? landscapeRotation,
+  bool restProof = false,
 }) async {
   final prepared = await compute(prepareFieldPhoto, (
     raw: raw,
@@ -136,7 +137,7 @@ Future<Uint8List> encodeFieldPhoto(
     landscapeRotation: landscapeRotation,
   ));
   final (width: width, height: height, rgba: rgba) = prepared;
-  if (lines.isEmpty) return compute(_jpeg, prepared);
+  if (lines.isEmpty) return compute(restProof ? _restJpeg : _jpeg, prepared);
 
   final pixels = Completer<ui.Image>();
   ui.decodeImageFromPixels(
@@ -188,7 +189,7 @@ Future<Uint8List> encodeFieldPhoto(
         );
         if (output == null)
           throw const FormatException('Foto bercap tidak dapat dibuat.');
-        return await compute(_jpeg, (
+        return await compute(restProof ? _restJpeg : _jpeg, (
           width: width,
           height: height,
           rgba: output.buffer.asUint8List(),
@@ -205,15 +206,32 @@ Future<Uint8List> encodeFieldPhoto(
   }
 }
 
-Uint8List _jpeg(FieldPhotoPixels pixels) {
+img.Image _photoFromPixels(FieldPhotoPixels pixels) {
   // A fresh image also removes original EXIF data.
-  final photo = img.Image.fromBytes(
+  return img.Image.fromBytes(
     width: pixels.width,
     height: pixels.height,
     bytes: pixels.rgba.buffer,
     bytesOffset: pixels.rgba.offsetInBytes,
     order: img.ChannelOrder.rgba,
   );
+}
+
+Uint8List _jpeg(FieldPhotoPixels pixels) {
+  final photo = _photoFromPixels(pixels);
   final jpeg = img.encodeJpg(photo, quality: 86);
   return jpeg.length <= 1500 * 1024 ? jpeg : img.encodeJpg(photo, quality: 74);
+}
+
+Uint8List _restJpeg(FieldPhotoPixels pixels) {
+  final photo = _photoFromPixels(pixels);
+  var jpeg = img.encodeJpg(photo, quality: 78);
+  for (final quality in [66, 55]) {
+    if (jpeg.length <= 200 * 1024) break;
+    jpeg = img.encodeJpg(photo, quality: quality);
+  }
+  if (jpeg.length > 1500 * 1024) {
+    throw const FormatException('Ukuran foto terlalu besar. Ambil foto ulang.');
+  }
+  return jpeg;
 }
