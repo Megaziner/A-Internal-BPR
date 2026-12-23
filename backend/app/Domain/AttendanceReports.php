@@ -31,7 +31,23 @@ final class AttendanceReports
                 'id' => $segment->id, 'number' => $number, 'state' => $state, 'status' => AttendanceMatrix::STATUSES[$state],
                 'start' => AttendanceMatrix::time($segment->started_at), 'end' => AttendanceMatrix::time($segment->ended_at),
                 'seconds' => $seconds, 'start_photo' => $segment->start_photo, 'end_photo' => $segment->end_photo,
+                'photo_metadata' => [],
             ];
+            foreach (['start', 'end'] as $side) {
+                if ($session[$side.'_photo'] === null) {
+                    continue;
+                }
+                $session['photo_metadata'][$side] = [
+                    'submitted' => $segment->{$side.'_recorded_at'},
+                    'capture' => [
+                        'source' => 'camera',
+                        'captured_at' => $segment->{$side.'_captured_at'},
+                        'lat' => $segment->{$side.'_latitude'},
+                        'lon' => $segment->{$side.'_longitude'},
+                        'accuracy' => $segment->{$side.'_accuracy'},
+                    ],
+                ];
+            }
             $groups[$key] ??= $identity + ['sessions' => [], 'finished' => 0, 'running' => 0, 'seconds' => 0];
             $groups[$key]['sessions'][] = $session;
             $groups[$key]['finished'] += (int) ($state === 'complete');
@@ -59,8 +75,15 @@ final class AttendanceReports
             ->join('attendance_breaks as b', 'b.session_id', '=', 's.id')
             ->leftJoin('break_evidence as start_proof', 'start_proof.event_id', '=', 'b.id')
             ->leftJoin('break_evidence as end_proof', 'end_proof.event_id', '=', 'b.end_event_id')
+            ->leftJoin('events as start_event', 'start_event.id', '=', 'start_proof.event_id')
+            ->leftJoin('events as end_event', 'end_event.id', '=', 'end_proof.event_id')
             ->select('b.id', 's.user_id', 's.team_id', 's.work_date', 'u.name', 't.name as team_name',
-                'b.started_at', 'b.ended_at', 'start_proof.event_id as start_photo', 'end_proof.event_id as end_photo');
+                'b.started_at', 'b.ended_at', 'start_proof.event_id as start_photo', 'end_proof.event_id as end_photo',
+                'start_event.recorded_at as start_recorded_at', 'end_event.recorded_at as end_recorded_at',
+                'start_proof.captured_at as start_captured_at', 'end_proof.captured_at as end_captured_at',
+                'start_proof.latitude as start_latitude', 'end_proof.latitude as end_latitude',
+                'start_proof.longitude as start_longitude', 'end_proof.longitude as end_longitude',
+                'start_proof.accuracy as start_accuracy', 'end_proof.accuracy as end_accuracy');
     }
 
     public function people(User $viewer, array $filter): Builder

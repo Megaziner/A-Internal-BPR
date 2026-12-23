@@ -9,13 +9,17 @@ class Input {
         $f=Validator::make($f,['from'=>'required|date_format:Y-m-d','to'=>'required|date_format:Y-m-d|after_or_equal:from','team_id'=>'nullable|integer','user_id'=>'nullable|integer'])->validate();
         abort_if((strtotime($f['to'])-strtotime($f['from']))/86400>92,422,'Pilih periode hingga 93 hari.');return $f;
     }
-    public static function breakPeriod(Request $r): array
+    public static function defaultToLastSevenDays(Request $r): void
     {
         if (!$r->filled('from') && !$r->filled('to')) {
             $today = now('Asia/Makassar');
             $r->merge(['from'=>$today->copy()->subDays(6)->toDateString(), 'to'=>$today->toDateString()]);
         }
+    }
 
+    public static function breakPeriod(Request $r): array
+    {
+        self::defaultToLastSevenDays($r);
         $status = $r->validate(['break_status'=>'nullable|in:active,unfinished,complete']);
         return self::period($r) + [
             'weekdays'=>$r->boolean('weekdays'),
