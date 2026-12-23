@@ -35,6 +35,9 @@ final class KpiScheduleTest extends TestCase
         $rule = $this->official('Pencairan kredit', 'disbursement');
         $this->schedule($rule, 'fixed', ['amount' => 250000000, 'starts_on' => '2027-01'])
             ->assertRedirect()->assertSessionHasNoErrors();
+        $this->schedule($rule, 'fixed', [
+            'amount' => 0, 'starts_on' => '2027-01', 'target_user' => User::where('username', 'kepala.kredit')->firstOrFail()->id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
         $this->post(route('kpi.manage.targets', $rule->metric_key), ['team_id' => $this->team,
             'month' => '2027-06', 'targets' => [$this->ao->id => 300000000]])
             ->assertRedirect()->assertSessionHasNoErrors();
@@ -62,6 +65,9 @@ final class KpiScheduleTest extends TestCase
         $rule = $this->official('Kredit cair', 'loan_count');
         $this->schedule($rule, 'annual', ['amount' => 10, 'allocation_mode' => 'none'])
             ->assertRedirect()->assertSessionHasNoErrors();
+        $this->schedule($rule, 'annual', [
+            'amount' => 0, 'allocation_mode' => 'none', 'target_user' => User::where('username', 'kepala.kredit')->firstOrFail()->id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
         $kpi = app(TeamKpi::class);
         $years = app(KpiYear::class);
         $this->assertNull($kpi->personal($this->ao, $this->team, '2027-01')['metrics'][0]['target']);

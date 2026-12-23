@@ -36,7 +36,7 @@ final class KpiBoardLayoutTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $page = $this->get($this->board())->assertOk()->assertSee('data-kpi-summary="focus"', false)
-            ->assertSee('Target terisi untuk 1 dari 2 petugas')->assertSee('Rp50,00 juta')->assertSee('Status petugas')
+            ->assertSee('Target terisi untuk 1 dari 3 petugas')->assertSee('Rp50,00 juta')->assertSee('Status petugas')
             ->assertSee('Realisasi Kredit · Rincian per petugas')->assertDontSee('name="chart2"', false);
         $this->assertSame(3, substr_count($page->getContent(), 'class="kpi-summary-tile'));
     }

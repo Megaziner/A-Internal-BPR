@@ -342,8 +342,12 @@ function personalKpi(data, day) {
   const format = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2});
   const amount = (value, unit) => Number.isFinite(value)
     ? (unit === 'Rp' ? 'Rp' : '') + format.format(value) : '—';
-  const actual = metric => `<a class="kpi-source" href="${web.base}/kpi/${encodeURIComponent(metric.id)}?month=${encodeURIComponent(data.month)}"
-    aria-label="Lihat sumber realisasi ${safe(metric.label)}">${safe(amount(metric.actual, metric.unit))}</a>`;
+  const actual = metric => {
+    const query = new URLSearchParams({month: data.month});
+    if (metric.team_id != null) query.set('team_id', metric.team_id);
+    return `<a class="kpi-source" href="${web.base}/kpi/${encodeURIComponent(metric.id)}?${query.toString().replaceAll('&', '&amp;')}"
+      aria-label="Lihat sumber realisasi ${safe(metric.label)}">${safe(amount(metric.actual, metric.unit))}</a>`;
+  };
   return `<section class="card pad" aria-label="KPI saya">
     <div class="title-row"><h3 class="section-title">KPI saya · ${monthTitle(day)}</h3></div>
     ${data.metrics.map(metric => `<article class="kpi-personal">
