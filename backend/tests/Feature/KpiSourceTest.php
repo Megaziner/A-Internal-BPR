@@ -35,7 +35,9 @@ final class KpiSourceTest extends TestCase
         $period = $kpi->period($team, '2026-12');
         $metric = $kpi->metrics($period->id)->where('method', 'disbursement')->first();
         $officer = $this->user('petugas.kredit');
-        $this->post('/operasi/kpi/indikator/'.$metric->id.'/target', ['targets' => [$officer->id => 525000000]])->assertRedirect();
+        $this->post('/operasi/kpi/indikator/'.$metric->id.'/target', [
+            'targets' => [$officer->id => 525000000, $this->user('kepala.kredit')->id => 0],
+        ])->assertRedirect();
 
         $loan = "tanggal;username_petugas;referensi;nominal\n2026-12-10;petugas.kredit;CAR-1;420000000\n";
         $import = '/operasi/kpi/periode/'.$period->id.'/impor';
@@ -77,13 +79,17 @@ final class KpiSourceTest extends TestCase
         $kpi = app(TeamKpi::class);
         $period = $kpi->period($team, '2026-12');
         $metric = $kpi->metrics($period->id)->where('method', 'customers')->first();
-        $data = "tanggal,username_petugas,referensi\n2026-12-11,petugas.pdm,NSB-01\n2026-12-11,petugas.pdm,nsb-01\n";
+        $data = "tanggal,username_petugas,referensi\n2026-12-11,petugas.pdm,NSB-01\n2026-12-11,petugas.pdm,nsb-01\n"
+            ."2026-12-11,kepala.pdm,NSB-02\n";
         $this->post('/operasi/kpi/periode/'.$period->id.'/impor', [
             'kind' => 'customer', 'source' => UploadedFile::fake()->createWithContent('nasabah.csv', $data),
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('kpi_source_rows', 1);
-        $this->assertSame(1, $kpi->summary($admin, $team, '2026-12')['totals'][$metric->id]['actual']);
-        $this->actingAs($this->user('petugas.pdm'))->get('/petugas/kpi/'.$metric->id)->assertOk()->assertSee('NSB-01');
+        $this->assertDatabaseCount('kpi_source_rows', 2);
+        $this->assertSame(2, $kpi->summary($admin, $team, '2026-12')['totals'][$metric->id]['actual']);
+        $this->actingAs($this->user('petugas.pdm'))->get('/petugas/kpi/'.$metric->id)->assertOk()
+            ->assertSee('NSB-01')->assertDontSee('NSB-02');
+        $this->actingAs($this->user('kepala.pdm'))->get('/petugas/kpi/'.$metric->id)->assertOk()
+            ->assertSee('NSB-02')->assertDontSee('NSB-01');
         $this->actingAs($this->user('petugas.kredit'))->get('/petugas/kpi/'.$metric->id)->assertNotFound();
     }
 

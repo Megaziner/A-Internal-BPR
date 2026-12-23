@@ -38,7 +38,9 @@ final class TeamKpiTest extends TestCase
         $period = app(TeamKpi::class)->period($team, '2026-12');
         $metrics = app(TeamKpi::class)->metrics($period->id)->pluck('id', 'label');
         foreach (['Tabungan' => 60000000, 'Deposito' => 40000000] as $label => $amount) {
-            $this->post('/operasi/kpi/indikator/'.$metrics[$label].'/target', ['targets' => [$officer->id => $amount]])
+            $this->post('/operasi/kpi/indikator/'.$metrics[$label].'/target', ['targets' => [
+                $officer->id => $amount, $this->user('kepala.pdm')->id => 0,
+            ]])
                 ->assertRedirect($settings);
         }
         $this->postJson('/operasi/kpi/indikator/'.$metrics['Tabungan'].'/target',
@@ -115,7 +117,9 @@ final class TeamKpiTest extends TestCase
 
         $metrics = $service->metrics($period->id)->pluck('id', 'label');
         $id = $metrics['Survei selesai'];
-        $this->post('/operasi/kpi/indikator/'.$id.'/target', ['targets' => [$officer->id => 2]])->assertRedirect();
+        $this->post('/operasi/kpi/indikator/'.$id.'/target', ['targets' => [
+            $officer->id => 2, $this->user('kepala.kredit')->id => 0,
+        ]])->assertRedirect();
         foreach (['Survei' => 4, 'Prospek' => 7] as $kind => $debtors) {
             $draft = $this->draft($type, ['jenis' => $kind, 'debitur' => $debtors, 'nasabah_'.strtolower($kind) => 'Contoh']);
             app(Reports::class)->submit($officer, $draft, \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'), (string) Str::uuid());
@@ -132,7 +136,7 @@ final class TeamKpiTest extends TestCase
             ->assertRedirect();
         $next = $service->period($team, '2027-01');
         $this->assertEquals(2, $service->metrics($next->id)->count());
-        $this->assertDatabaseCount('kpi_targets', 1);
+        $this->assertDatabaseCount('kpi_targets', 2);
         $this->post('/operasi/kpi/pengaturan', ['team_id' => $team, 'month' => '2027-01', 'enabled' => '0'])->assertRedirect();
         $this->assertFalse($service->summary($admin, $team, '2027-01')['active']);
         $this->assertTrue($service->summary($admin, $team, '2026-12')['active']);
@@ -154,7 +158,7 @@ final class TeamKpiTest extends TestCase
         $type = $rules['Tabungan']->activity_type_id;
         foreach (['Tabungan', 'Deposito'] as $product) {
             $this->post('/operasi/kpi/indikator/'.$rules[$product]->id.'/target', [
-                'targets' => [$officer->id => 100, $other->id => 150],
+                'targets' => [$officer->id => 100, $other->id => 150, $this->user('kepala.pdm')->id => 0],
             ])->assertRedirect();
             foreach ([[$officer, 50], [$other, 120]] as [$person, $amount]) {
                 app(Reports::class)->submit($person, $this->draft($type, [
@@ -181,6 +185,86 @@ final class TeamKpiTest extends TestCase
 
         $this->post('/operasi/kpi/indikator/'.$rules['Deposito']->id.'/status', ['enabled' => '0'])->assertRedirect();
         $this->assertSame(['Tabungan'], array_column($service->summary($admin, $team, '2026-12')['metrics'], 'label'));
+    }
+
+    public function test_team_head_keeps_own_kpi_on_promotion_and_can_work_across_assigned_teams(): void
+    {
+        $admin = $this->user('admin');
+        $person = $this->user('petugas.pdm');
+        $other = $this->user('kepala.pdm');
+        $teams = DB::table('teams')->pluck('id', 'name');
+        $pdm = (int) $teams['PDM'];
+        $credit = (int) $teams['Kredit'];
+        $kpi = app(TeamKpi::class);
+        $this->actingAs($admin, 'web')->post('/operasi/kpi/pengaturan', [
+            'team_id' => $pdm, 'month' => '2026-12', 'enabled' => 1, 'preset' => 'funding',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $funding = $kpi->metrics($kpi->period($pdm, '2026-12')->id)->where('label', 'Tabungan')->first();
+        $this->post('/operasi/kpi/indikator/'.$funding->id.'/target', [
+            'targets' => [$person->id => 100],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $reports = app(Reports::class);
+        $fundingDraft = fn (int $amount) => $this->draft($funding->activity_type_id, [
+            'produk' => 'Tabungan', 'sumber_dana' => FundingKpi::NEW_FUNDS, 'nominal_dana' => $amount,
+        ]);
+        $before = $reports->submit($person, array_replace($fundingDraft(20), ['work_date' => '2026-12-15']),
+            null, (string) Str::uuid())['id'];
+
+        $this->post('/operasi/akun', [
+            'id' => $person->id, 'name' => $person->name, 'username' => $person->username, 'email' => $person->email,
+            'active' => 1, 'role' => 'kepala', 'teams' => [$pdm, $credit],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $person = $person->fresh();
+        $this->assertTrue($person->hasRole('kepala'));
+        $this->assertSame(1, $kpi->roster($pdm, '2026-12', $person->id)->count());
+        $this->assertSame(1, $kpi->yearRoster($pdm, 2026, $person->id)->count());
+        $this->assertSame(100, $kpi->personal($person, $pdm, '2026-12')['metrics'][0]['target']);
+
+        $this->post('/operasi/kpi/indikator/'.$funding->id.'/target', [
+            'targets' => [$person->id => 150, $other->id => 120],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $after = $reports->submit($person, $fundingDraft(30), null, (string) Str::uuid())['id'];
+        $otherReport = $reports->submit($other, $fundingDraft(70), null, (string) Str::uuid())['id'];
+        $summary = $kpi->summary($admin, $pdm, '2026-12');
+        $this->assertSame(120, $summary['totals'][$funding->id]['actual']);
+
+        $type = DB::table('activity_types')->where(['team_id' => $credit, 'label' => 'Kegiatan kredit'])->value('id');
+        $this->post('/operasi/kpi/pengaturan', [
+            'team_id' => $credit, 'month' => '2026-12', 'enabled' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $creditPeriod = $kpi->period($credit, '2026-12');
+        $this->post('/operasi/kpi/periode/'.$creditPeriod->id.'/indikator', [
+            'label' => 'Debitur diprospek', 'unit' => 'debitur', 'method' => 'sum',
+            'activity_type_id' => $type, 'number_key' => 'debitur', 'choice' => 'jenis:Prospek',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $debtors = $kpi->metrics($creditPeriod->id)->where('label', 'Debitur diprospek')->first();
+        $this->post('/operasi/kpi/indikator/'.$debtors->id.'/target', [
+            'targets' => [$person->id => 10],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $reports->submit($person, $this->draft($type, [
+            'jenis' => 'Prospek', 'debitur' => 3, 'nasabah_prospek' => 'Contoh',
+        ]), \Illuminate\Http\UploadedFile::fake()->image('prospek.jpg'), (string) Str::uuid());
+
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $headers = ['Authorization' => 'Bearer '.$person->createToken('Uji Kepala Tim', ['mobile'])->plainTextToken];
+        $home = $this->getJson('/api/v1/home', $headers)->assertOk()->json('kpi');
+        $personal = collect($home['metrics'])->keyBy('id');
+        $this->assertSame([150, 50, $pdm], [
+            $personal[$funding->id]['target'], $personal[$funding->id]['actual'], $personal[$funding->id]['team_id'],
+        ]);
+        $this->assertSame([10, 3, $credit], [
+            $personal[$debtors->id]['target'], $personal[$debtors->id]['actual'], $personal[$debtors->id]['team_id'],
+        ]);
+        $this->assertSame('PDM · Tabungan', $personal[$funding->id]['label']);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($person, 'officer')->getJson('/petugas/data/hari')->assertOk()->assertJsonPath('kpi', $home);
+        $this->get('/petugas/kpi/'.$funding->id.'?team_id='.$pdm.'&officer='.$other->id)->assertOk()
+            ->assertSee(route('petugas.report', $before), false)
+            ->assertSee(route('petugas.report', $after), false)
+            ->assertDontSee(route('petugas.report', $otherReport), false);
+        $this->get('/petugas/kpi/'.$funding->id.'?team_id='.$teams['PKB'])->assertForbidden();
     }
 
     private function user(string $name): User

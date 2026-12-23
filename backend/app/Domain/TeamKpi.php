@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 final class TeamKpi
 {
+    public const PARTICIPANT_ROLES = ['petugas', 'kepala'];
+
     private const SAVINGS_PRODUCTS = ['TAUMAN', 'SIMPEL', 'TAMASKOT'];
     private const OTHER_SAVINGS_PRODUCT = 'Produk lain / belum terklasifikasi';
 
@@ -41,17 +43,64 @@ final class TeamKpi
 
     private function assigned(int $team, string $from, string $to, ?int $userId): Collection
     {
-        return DB::table('assignments as a')->join('users as u', 'u.id', '=', 'a.user_id')
-            ->where(['a.team_id' => $team, 'a.assignment_role' => 'petugas'])
-            ->where('a.starts_on', '<=', $to)
-            ->where(fn ($query) => $query->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $from))
+        return $this->assignments($from, $to)
+            ->join('users as u', 'u.id', '=', 'a.user_id')
+            ->where('a.team_id', $team)
             ->when($userId !== null, fn ($query) => $query->where('a.user_id', $userId))
             ->distinct()->orderBy('u.name')->orderBy('u.id')->get(['u.id', 'u.name']);
     }
 
+    private function assignments(string $from, string $to): Builder
+    {
+        return DB::table('assignments as a')
+            ->whereIn('a.assignment_role', self::PARTICIPANT_ROLES)
+            ->where('a.starts_on', '<=', $to)
+            ->where(fn ($query) => $query->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $from));
+    }
+
+    public function personalTeams(User $user, string $date): array
+    {
+        if (!$user->hasAnyRole(self::PARTICIPANT_ROLES)) {
+            return [];
+        }
+
+        return $this->assignments($date, $date)->where('a.user_id', $user->id)
+            ->distinct()->orderBy('a.team_id')->pluck('a.team_id')->map(fn ($team) => (int) $team)->all();
+    }
+
+    public function personalForDate(User $user, string $date): ?array
+    {
+        $month = substr($date, 0, 7);
+        $cards = [];
+        foreach ($this->personalTeams($user, $date) as $team) {
+            $personal = $this->personal($user, $team, $month);
+            if ($personal !== null) {
+                $cards[] = $personal;
+            }
+        }
+        if (count($cards) <= 1) {
+            return $cards[0] ?? null;
+        }
+
+        $metrics = [];
+        foreach ($cards as $card) {
+            foreach ($card['metrics'] as $metric) {
+                $metric['label'] = $card['team'].' · '.$metric['label'];
+                $metrics[] = $metric;
+            }
+        }
+
+        return ['month' => $month, 'team' => 'Lintas Tim', 'metrics' => $metrics];
+    }
+
     public function personal(User $user, int $team, string $month): ?array
     {
-        $data = $this->summary($user, $team, $month);
+        $this->scope($user, $team);
+        $roster = $this->roster($team, $month, $user->id);
+        if ($roster->isEmpty()) {
+            return null;
+        }
+        $data = $this->summarize($team, $month, $roster, false);
         $row = $data['rows'][0] ?? null;
         if (!$row || !$data['metrics']) {
             return null;
@@ -62,7 +111,7 @@ final class TeamKpi
             'month' => $month,
             'team' => $teamName,
             'metrics' => array_map(fn ($metric) => [
-                'id' => $metric['id'], 'label' => $metric['label'], 'unit' => $metric['unit'],
+                'id' => $metric['id'], 'label' => $metric['label'], 'unit' => $metric['unit'], 'team_id' => $team,
             ] + $row['values'][$metric['id']], $data['metrics']),
         ];
     }
@@ -70,6 +119,11 @@ final class TeamKpi
     public function summary(User $viewer, int $team, string $month, ?int $officer = null, bool $withBasis = false): array
     {
         $roster = $this->scopedPeople($viewer, $team, $month, $officer);
+        return $this->summarize($team, $month, $roster, $withBasis);
+    }
+
+    private function summarize(int $team, string $month, Collection $roster, bool $withBasis): array
+    {
         $period = $this->plans->effective($team, $month);
         $empty = ['active' => false, 'metrics' => [], 'rows' => [], 'totals' => [], 'ranking' => []];
         if (!$period?->enabled) {

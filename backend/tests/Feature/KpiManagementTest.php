@@ -42,7 +42,9 @@ final class KpiManagementTest extends TestCase
         $this->post(route('kpi.manage.save'), $reportRule)->assertRedirect()->assertSessionHasNoErrors();
         $base = $this->rule($this->credit, '2026-12', 'Debitur disurvei');
         $officer = $this->user('petugas.kredit');
-        $this->post(route('kpi.manage.targets', $base->metric_key), $reportRule + ['targets' => [$officer->id => 10]])
+        $this->post(route('kpi.manage.targets', $base->metric_key), $reportRule + [
+            'targets' => [$officer->id => 10, $this->user('kepala.kredit')->id => 0],
+        ])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->postJson(route('kpi.manage.save'), array_replace($reportRule, ['team_id' => $this->pdm]))
             ->assertUnprocessable()->assertJsonValidationErrors('form_id');

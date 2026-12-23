@@ -70,11 +70,16 @@ final class OfficerPortal
     public function kpi(Request $request, TeamKpi $kpi, string $metric)
     {
         $filters = $request->validate([
-            'month' => 'nullable|date_format:Y-m', 'source_page' => 'nullable|integer|min:1|max:100000',
+            'month' => 'nullable|date_format:Y-m', 'team_id' => 'nullable|integer|min:1',
+            'source_page' => 'nullable|integer|min:1|max:100000',
         ]);
-        $team = Access::team($request->user(), Access::today());
-        $month = $filters['month'] ?? substr(Access::today(), 0, 7);
-        $source = $kpi->sources($request->user(), $team, $month, $metric, null, (int) ($filters['source_page'] ?? 1));
+        $viewer = $request->user();
+        $today = Access::today();
+        $teams = $kpi->personalTeams($viewer, $today);
+        $team = isset($filters['team_id']) ? (int) $filters['team_id'] : ($teams[0] ?? null);
+        abort_unless(in_array($team, $teams, true), 403);
+        $month = $filters['month'] ?? substr($today, 0, 7);
+        $source = $kpi->sources($viewer, $team, $month, $metric, $viewer->id, (int) ($filters['source_page'] ?? 1));
         return view('petugas.kpi', compact('source', 'month'));
     }
 

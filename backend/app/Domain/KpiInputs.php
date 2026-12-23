@@ -42,7 +42,8 @@ final class KpiInputs
             $month = substr($period->month, 0, 7);
             $lastDay = CarbonImmutable::parse($period->month, 'Asia/Makassar')->endOfMonth()->toDateString();
             $people = DB::table('assignments as a')->join('users as u', 'u.id', '=', 'a.user_id')
-                ->where(['a.team_id' => $period->team_id, 'a.assignment_role' => 'petugas'])
+                ->where('a.team_id', $period->team_id)
+                ->whereIn('a.assignment_role', TeamKpi::PARTICIPANT_ROLES)
                 ->where('a.starts_on', '<=', $lastDay)
                 ->where(fn ($query) => $query->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $month.'-01'))
                 ->get(['u.id', 'u.username', 'a.starts_on', 'a.ends_on'])

@@ -36,10 +36,13 @@ class MobileController {
     public function home(Request $r, Attendance $attendance, TeamKpi $kpi): array
     {
         $user = $this->me($r);
-        $month = substr(Access::today(), 0, 7);
+        $viewer = $r->user();
+        $today = Access::today();
+        $personal = $viewer->hasRole('petugas')
+            ? $kpi->personal($viewer, $user['team_id'], substr($today, 0, 7))
+            : $kpi->personalForDate($viewer, $today);
 
-        return ['user' => $user, 'attendance' => $this->today($r, $attendance),
-            'kpi' => $r->user()->hasRole('petugas') ? $kpi->personal($r->user(), $user['team_id'], $month) : null];
+        return ['user' => $user, 'attendance' => $this->today($r, $attendance), 'kpi' => $personal];
     }
     public function event(Request $r,Attendance $a){
         if (is_string($r->input('capture'))) {
