@@ -16,6 +16,11 @@
                     <img @if($photoUrl) src="{{ $photoUrl }}" @endif alt="Bukti {{ strtolower($label) }}" decoding="async">
                 </a>
                 <p @if($photoUrl) hidden @endif>{{ $key === 'end' && empty($breakDetail[$key]) ? 'Jam selesai belum tercatat.' : 'Foto bukti tidak tersedia.' }}</p>
+                <div class="mt-2" data-photo-metadata>
+                    @if(isset($breakDetail['photo_metadata'][$key]))
+                        @include('panel.evidence-metadata', $breakDetail['photo_metadata'][$key])
+                    @endif
+                </div>
             </figure>
         @endforeach
     </div>

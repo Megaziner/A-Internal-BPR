@@ -12,7 +12,7 @@
     $duration = fn ($seconds) => $seconds === null ? '—' : \App\Domain\AttendanceMatrix::duration($seconds);
 @endphp
 <link rel="stylesheet" href="{{ asset('css/bpr-rekap-istirahat.css').'?v=0.13.1' }}">
-<script src="{{ asset('js/bpr-rekap-istirahat.js').'?v=0.13.0' }}" defer></script>
+<script src="{{ asset('js/bpr-rekap-istirahat.js').'?v=0.13.1' }}" defer></script>
 <div class="bpr-break-recap">
     @include('panel.breaks.icons')
     <div class="page-head">

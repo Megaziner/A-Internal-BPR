@@ -24,7 +24,7 @@
         to.setCustomValidity(to.value && to.value < from.value ? 'Tanggal akhir harus sama atau setelah tanggal awal.' : '');
     }
 
-    function showProof(figure, url, time) {
+    function showProof(figure, url, time, template) {
         const link = figure.querySelector('a');
         const image = figure.querySelector('img');
         const notice = figure.querySelector('p');
@@ -39,6 +39,9 @@
         link.hidden = !url;
         notice.hidden = Boolean(url);
         notice.textContent = time ? 'Foto bukti tidak tersedia.' : 'Jam selesai belum tercatat.';
+        const metadata = figure.querySelector('[data-photo-metadata]');
+        metadata.replaceChildren();
+        if (url && template) metadata.append(template.content.cloneNode(true));
     }
 
     filters.addEventListener('input', updateDates);
@@ -74,8 +77,11 @@
             event.preventDefault();
             title.textContent = photoButton.dataset.name;
             meta.textContent = photoButton.dataset.meta;
-            showProof(dialog.querySelector('[data-photo-side="start"]'), photoButton.dataset.startPhoto, photoButton.dataset.start);
-            showProof(dialog.querySelector('[data-photo-side="end"]'), photoButton.dataset.endPhoto, photoButton.dataset.end);
+            const cell = photoButton.closest('td');
+            showProof(dialog.querySelector('[data-photo-side="start"]'), photoButton.dataset.startPhoto,
+                photoButton.dataset.start, cell.querySelector('[data-break-metadata="start"]'));
+            showProof(dialog.querySelector('[data-photo-side="end"]'), photoButton.dataset.endPhoto,
+                photoButton.dataset.end, cell.querySelector('[data-break-metadata="end"]'));
             dialog.showModal();
         }
 

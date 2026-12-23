@@ -41,6 +41,9 @@ class Workspace extends Page {
         }
         abort_unless(is_string($tab) && isset($tabs[$tab]),404);
         $administration=array_key_exists($tab,self::ADMINISTRATION+self::CONFIGURATION);
+        if ($tab === 'kegiatan') {
+            Input::defaultToLastSevenDays($r);
+        }
         $f = $tab === 'istirahat' ? Input::breakPeriod($r) : Input::period($r) + ['weekdays'=>$r->boolean('weekdays', true)];
         $teams=DB::table('teams')->when($lead,fn($q)=>$q->whereIn('id',Access::teams($u)))->orderBy('name')->get();
         $types=DB::table('activity_types')->whereIn('team_id',$teams->pluck('id'))->orderBy('label')->get();
@@ -74,6 +77,9 @@ class Workspace extends Page {
             }
             $useWeekDefault=$key==='istirahat' && $tab!=='istirahat';
             $filters=($administration || $key==='atk' || $tab==='atk') ? [] : ($useWeekDefault ? array_intersect_key($f,['team_id'=>true,'user_id'=>true]) : $f);
+            if ($key === 'kegiatan' && !$r->filled('from') && !$r->filled('to')) {
+                unset($filters['from'], $filters['to']);
+            }
             $operationalUrls[$key]=$workspaceUrl.'?'.http_build_query(['tab'=>$key]+$filters);
         }
 

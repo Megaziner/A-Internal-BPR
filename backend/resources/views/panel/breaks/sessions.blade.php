@@ -68,6 +68,11 @@
                                                                 data-start-photo="{{ $session['start_photo'] ? url('operasi/istirahat/foto/'.$session['start_photo']) : '' }}"
                                                                 data-end-photo="{{ $session['end_photo'] ? url('operasi/istirahat/foto/'.$session['end_photo']) : '' }}"
                                                                 aria-label="Lihat Foto sesi {{ $session['number'] }}, {{ $session['name'] }}">Lihat Foto</a>
+                                                            @foreach($session['photo_metadata'] as $side => $metadata)
+                                                                <template data-break-metadata="{{ $side }}">
+                                                                    @include('panel.evidence-metadata', $metadata)
+                                                                </template>
+                                                            @endforeach
                                                         @else
                                                             <span aria-label="Foto tidak tersedia">—</span>
                                                         @endif

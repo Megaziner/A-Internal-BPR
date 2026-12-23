@@ -7,7 +7,7 @@
     <div><dt class="font-semibold">Sumber bukti</dt><dd>{{ $sourceLabel }}</dd></div>
     <div><dt class="font-semibold">Diterima server</dt><dd>{{ \Carbon\CarbonImmutable::parse($submitted,'UTC')->tz('Asia/Makassar')->locale('id')->translatedFormat('l, d M Y H:i:s') }} WITA</dd></div>
     @if(isset($capture['captured_at']))
-    <div><dt class="font-semibold">Jam pengambilan perangkat</dt><dd>{{ \Carbon\CarbonImmutable::parse($capture['captured_at'])->tz('Asia/Makassar')->locale('id')->translatedFormat('l, d M Y H:i:s') }} WITA</dd></div>
+    <div><dt class="font-semibold">Jam pengambilan perangkat</dt><dd>{{ \Carbon\CarbonImmutable::parse($capture['captured_at'], 'UTC')->tz('Asia/Makassar')->locale('id')->translatedFormat('l, d M Y H:i:s') }} WITA</dd></div>
     @endif
     @if($hasGps)
     <div><dt class="font-semibold">GPS perangkat</dt><dd>{{ number_format($capture['lat'],5,'.','') }}, {{ number_format($capture['lon'],5,'.','') }} · ±{{ number_format($capture['accuracy'],0) }} m</dd></div>

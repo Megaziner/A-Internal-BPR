@@ -49,7 +49,7 @@ android {
         }
         create("produksi") {
             dimension = "lingkungan"
-            resValue("string", "app_name", "BK-Hub")
+            resValue("string", "app_name", "Bank Kotabaru")
         }
     }
     buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("bprRelease") } }
